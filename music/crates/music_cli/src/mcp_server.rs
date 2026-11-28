@@ -242,6 +242,19 @@ pub fn list_tools() -> Value {
                 }
             },
             {
+                "name": "music_separate_stems",
+                "description": "Runs source separation (Demucs or phase-coherent Rust separator) on a song's baked stereo mix to populate all 8 editable DAW mixer stems.",
+                "inputSchema": {
+                    "type": "object",
+                    "properties": {
+                        "song_id": { "type": "string" },
+                        "version": { "type": "integer" },
+                        "prefer_neural": { "type": "boolean" }
+                    },
+                    "required": ["song_id"]
+                }
+            },
+            {
                 "name": "music_decide_production",
                 "description": "Evaluates a typed production decision using the local Bespoke-Nimble / single-pass / System-1 decision engine.",
                 "inputSchema": {
@@ -491,6 +504,25 @@ pub async fn handle_tool_call(params: &Value, runner: &PipelineRunner) -> anyhow
                 "content": [{
                     "type": "text",
                     "text": format!("Bounced DAW mix v{} for '{}' -> {}", out_state.version, out_state.song_id, master_path)
+                }]
+            }))
+        }
+        "music_separate_stems" => {
+            let song_id = args.get("song_id").and_then(|v| v.as_str()).unwrap_or("");
+            let version = args.get("version").and_then(|v| v.as_u64()).map(|v| v as u32).unwrap_or(1);
+            let prefer_neural = args.get("prefer_neural").and_then(|v| v.as_bool()).unwrap_or(true);
+            let (st, backend, stems) = runner
+                .separate_stems_on_demand(song_id, version, None, prefer_neural)
+                .await?;
+            Ok(json!({
+                "status": "completed",
+                "song_id": st.song_id,
+                "version": st.version,
+                "backend": backend,
+                "separated_stems": stems,
+                "content": [{
+                    "type": "text",
+                    "text": format!("Separated '{}' v{} into {} stems via {}", st.song_id, st.version, stems.len(), backend)
                 }]
             }))
         }

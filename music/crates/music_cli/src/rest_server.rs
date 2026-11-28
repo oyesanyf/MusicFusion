@@ -19,15 +19,22 @@ use serde::{Deserialize, Serialize};
 use tower_http::cors::CorsLayer;
 
 use music_core::genre::GenreTaxonomy;
+use music_core::prompt_parser::PromptMusicIntent;
 use music_core::rl_contracts::DpoPreferencePair;
-use music_core::schema::{StemChannelStrip, StemMixConfig, TypedDecisionTrace, CANONICAL_MIXER_STEMS};
+use music_core::schema::{
+    MasterBusConfig, SongBlueprint, StemChannelStrip, StemMixConfig, TypedDecisionTrace,
+    VocalSculptConfig, ALL_MIXER_STEMS,
+};
 use music_core::state::{
     DecisionMode, EngineMode, LyricsMode, MusicProductionState, STEM_AMBIENCE_FX,
     STEM_BACKING_HARMONIES, STEM_BASS, STEM_DRAFT_GROOVE, STEM_DRUMS, STEM_FINAL_MASTER,
-    STEM_GUITAR, STEM_INPAINTED_DRUMS, STEM_INPAINTED_GUITAR, STEM_KEYS_SYNTHS, STEM_OTHER,
-    STEM_PERCUSSION_FILLS, STEM_RASPY_TENOR_VOCALS, STEM_YUE_VOCALS,
+    STEM_GUITAR, STEM_INPAINTED_DRUMS, STEM_INPAINTED_GUITAR, STEM_KEYS_SYNTHS,
+    STEM_LIVE_RECORDING, STEM_OTHER, STEM_PERCUSSION_FILLS, STEM_RASPY_TENOR_VOCALS,
+    STEM_YUE_VOCALS,
 };
 use music_core::telemetry::StemTelemetry;
+use music_dsp::mixer_dsp::{analyze_and_autofix_mix, extract_colored_waveform};
+use music_dsp::wav::{AudioBuffer, WavBitDepth};
 use music_fusion::decision_model::{DecisionRequest, DecisionSchema, NimbleDecisionEngine};
 use music_fusion::hf_model_discovery::{default_models_cache_dir, HfModelDiscoveryEngine};
 use music_fusion::iteration_panel::{
@@ -136,6 +143,13 @@ pub struct CreateSongRequest {
     pub image_mime_type: Option<String>,
     #[serde(default)]
     pub target_album_id: Option<String>,
+    /// When explicitly set to false by UI default controls, allows natural-language prompt parsing to win.
+    #[serde(default)]
+    pub explicit_genre: Option<bool>,
+    #[serde(default)]
+    pub explicit_bpm: Option<bool>,
+    #[serde(default)]
+    pub explicit_key: Option<bool>,
 }
 
 #[derive(Debug, Serialize)]
@@ -416,25 +430,34 @@ pub async fn handle_create_song(
     }
 
     let song_id = format!("song_{}", &uuid::Uuid::new_v4().to_string()[..8]);
-    let genre_query = req
-        .genre
-        .as_deref()
-        .filter(|g| !g.trim().is_empty())
-        .unwrap_or_else(|| {
-            if style_prompt.trim().is_empty() {
-                "indie_pop"
-            } else {
-                &style_prompt
-            }
-        });
+
+    // Natural-language prompt intent parser: extracts genre, BPM, key, vocal archetype,
+    // instrumental-only flag, and initial mix adjustments from any free-form prompt.
+    // UI controls that the user has not explicitly altered send explicit_* = false so
+    // the prompt's musical intent takes precedence seamlessly.
+    let override_genre = if req.explicit_genre == Some(false) {
+        None
+    } else {
+        req.genre.as_deref().filter(|g| !g.trim().is_empty())
+    };
+    let override_bpm = if req.explicit_bpm == Some(false) {
+        None
+    } else {
+        req.bpm
+    };
+    let override_key = if req.explicit_key == Some(false) {
+        None
+    } else {
+        req.key_signature.as_deref().filter(|k| !k.trim().is_empty())
+    };
+
+    let intent = PromptMusicIntent::parse(&style_prompt, override_genre, override_bpm, override_key);
+    let genre_query = override_genre
+        .or(intent.detected_genre.as_deref())
+        .unwrap_or("Modern Pop");
     let genre = GenreTaxonomy::get_or_default(genre_query);
-    let bpm = req.bpm.unwrap_or(genre.default_bpm);
-    let key = req
-        .key_signature
-        .as_deref()
-        .filter(|k| !k.trim().is_empty())
-        .map(str::to_string)
-        .unwrap_or_else(|| genre.default_key.clone());
+    let bpm = intent.resolved_bpm;
+    let key = intent.resolved_key.clone();
     let engine_mode = if req.pure_rust == Some(true) {
         "pure_rust"
     } else if let Some(explicit) = req
@@ -478,6 +501,21 @@ pub async fn handle_create_song(
         .map(str::to_string);
     init_state.decision_mode = parse_decision_mode(req.decision_mode.as_deref());
 
+    // Pre-seed blueprint with prompt-tuned mixer, vocal sculpt, mastering profile, and title
+    let mut seed_bp = SongBlueprint::default_one_love_shining_anthem();
+    seed_bp.song_id = song_id.clone();
+    seed_bp.slug = song_id.replace('-', "_");
+    seed_bp.title = intent.suggested_title.clone();
+    seed_bp.style_of_music = init_state.style_prompt.clone();
+    seed_bp.bpm = bpm as f64;
+    seed_bp.key_signature = key.clone();
+    seed_bp.stem_mix = intent.suggested_mix.clone();
+    seed_bp.iteration_notes = format!(
+        "Prompt-parsed intent: genre='{}', {} BPM, key='{}', mood='{}', instrumental={}",
+        genre.name, bpm, key, intent.mood, intent.instrumental_only
+    );
+    init_state.blueprint = Some(seed_bp);
+
     if let Some(lyr) = req.lyrics {
         if !lyr.trim().is_empty() {
             init_state.lyrics = lyr;
@@ -485,6 +523,8 @@ pub async fn handle_create_song(
                 init_state.lyrics_mode = LyricsMode::UserProvided;
             }
         }
+    } else if intent.instrumental_only {
+        init_state.lyrics = "[Instrumental]\n(Pure instrumental arrangement — no vocals)\n".to_string();
     }
 
     match state.runner.execute_song(init_state).await {
@@ -1012,8 +1052,8 @@ pub async fn handle_master_song(
         let _ = std::fs::copy(&cur_master, v_dir.join("prev_final_master.wav"));
     }
 
-    let profile = req.profile.unwrap_or_else(|| "WarmAnalogTape".to_string());
-    match state.runner.master_track(&clean_req_id, req.version).await {
+    let profile = req.profile.clone().unwrap_or_else(|| "StuderA800Tape1970s".to_string());
+    match state.runner.master_track_with_profile(&clean_req_id, req.version, req.profile.as_deref()).await {
         Ok(final_state) => {
             let master_url = format!(
                 "/api/songs/{}/versions/{}/audio/{}",
@@ -1443,6 +1483,8 @@ pub async fn handle_stream_audio(
     } else if raw_stem == "ambience_fx" {
         alias_keys.push("other".to_string());
         alias_keys.push("draft_groove".to_string());
+    } else if raw_stem == "live_recording" || raw_stem == "live_mic" || raw_stem == "overdub" {
+        alias_keys.push("live_recording".to_string());
     } else if raw_stem == "instrumentals" {
         alias_keys.push("yue_instrumentals".to_string());
     }
@@ -2085,6 +2127,10 @@ pub struct MixSongRequest {
     #[serde(default)]
     pub channels: Option<HashMap<String, StemChannelStrip>>,
     #[serde(default)]
+    pub vocal_sculpt: Option<VocalSculptConfig>,
+    #[serde(default)]
+    pub master_bus: Option<MasterBusConfig>,
+    #[serde(default)]
     pub master_gain_db: Option<f32>,
     #[serde(default)]
     pub analog_tape_warmth: Option<f32>,
@@ -2096,7 +2142,7 @@ pub struct MixSongRequest {
     pub target_lufs: Option<f32>,
 }
 
-/// POST /api/songs/mix — Non-destructive 8-channel DAW console bounce producing v(N+1) without re-synthesizing Stage 2.
+/// POST /api/songs/mix — Non-destructive 9-channel Pro DAW + Vocal Sculpting + Master Bus bounce producing v(N+1).
 pub async fn handle_mix_song(
     State(state): State<AppState>,
     Json(req): Json<MixSongRequest>,
@@ -2139,26 +2185,35 @@ pub async fn handle_mix_song(
             mix.set_channel(&stem_id, strip);
         }
     }
+    if let Some(vs) = req.vocal_sculpt {
+        mix.vocal_sculpt = vs.sanitized();
+        mix.vocal_rasp_intensity = mix.vocal_sculpt.rasp_intensity;
+    }
+    if let Some(mb) = req.master_bus {
+        mix.master_bus = mb.sanitized();
+        mix.analog_tape_warmth = mix.master_bus.tape_drive;
+        mix.stereo_width = mix.master_bus.stereo_width;
+        mix.target_lufs = mix.master_bus.target_lufs;
+    }
     if let Some(gain_shift) = req.master_gain_db {
         if gain_shift.is_finite() && gain_shift.abs() > 1e-4 {
-            for stem in CANONICAL_MIXER_STEMS {
-                let mut strip = mix.resolve_channel(stem);
-                strip.gain_db = (strip.gain_db + gain_shift).clamp(-24.0, 12.0);
-                mix.set_channel(stem, strip);
-            }
+            mix.master_bus.master_gain_db = gain_shift.clamp(-18.0, 6.0);
         }
     }
     if let Some(w) = req.analog_tape_warmth {
         mix.analog_tape_warmth = w.clamp(0.0, 1.0);
+        mix.master_bus.tape_drive = w.clamp(0.0, 1.0);
     }
     if let Some(echo) = req.tape_echo_wet {
         mix.tape_echo_wet = echo.clamp(0.0, 1.0);
     }
     if let Some(width) = req.stereo_width {
-        mix.stereo_width = width.clamp(0.5, 2.0);
+        mix.stereo_width = width.clamp(0.0, 2.0);
+        mix.master_bus.stereo_width = width.clamp(0.0, 2.0);
     }
     if let Some(lufs) = req.target_lufs {
         mix.target_lufs = lufs.clamp(-24.0, -6.0);
+        mix.master_bus.target_lufs = lufs.clamp(-24.0, -6.0);
     }
     mix.sync_legacy_from_channels();
 
@@ -2195,6 +2250,522 @@ pub async fn handle_mix_song(
             })),
         )
             .into_response(),
+    }
+}
+
+/// Pure-Rust zero-dependency RFC 4648 base64 decoder (strips optional `data:*;base64,` prefix).
+fn decode_base64_payload(input: &str) -> Result<Vec<u8>, String> {
+    let payload = input
+        .find("base64,")
+        .map(|i| &input[i + 7..])
+        .unwrap_or(input);
+    let mut out = Vec::with_capacity(payload.len() * 3 / 4);
+    let mut buf = 0u32;
+    let mut bits = 0u32;
+    for b in payload.bytes() {
+        if b.is_ascii_whitespace() {
+            continue;
+        }
+        if b == b'=' {
+            break;
+        }
+        let val = match b {
+            b'A'..=b'Z' => (b - b'A') as u32,
+            b'a'..=b'z' => (b - b'a' + 26) as u32,
+            b'0'..=b'9' => (b - b'0' + 52) as u32,
+            b'+' | b'-' => 62,
+            b'/' | b'_' => 63,
+            _ => return Err("Invalid base64 character in audio payload".to_string()),
+        };
+        buf = (buf << 6) | val;
+        bits += 6;
+        if bits >= 8 {
+            bits -= 8;
+            out.push(((buf >> bits) & 0xFF) as u8);
+        }
+    }
+    Ok(out)
+}
+
+#[derive(Debug, Default, Deserialize)]
+pub struct SeparateStemsRequest {
+    pub song_id: String,
+    #[serde(default = "default_version_one")]
+    pub version: u32,
+    #[serde(default)]
+    pub prefer_neural: Option<bool>,
+    #[serde(default)]
+    pub audio_base64: Option<String>,
+}
+
+/// POST /api/songs/separate-stems — Splits any baked stereo master (or uploaded WAV) into 8 editable DAW stems.
+pub async fn handle_separate_stems(
+    State(state): State<AppState>,
+    Json(req): Json<SeparateStemsRequest>,
+) -> Response {
+    let raw_clean_id = match CheckpointManager::sanitize_path_component(&req.song_id) {
+        Ok(id) => id,
+        Err(e) => {
+            return (
+                StatusCode::BAD_REQUEST,
+                Json(serde_json::json!({"status": "bad_request", "error": e.to_string()})),
+            )
+                .into_response()
+        }
+    };
+    let clean_id = resolve_song_alias(&state.storage_dir, &raw_clean_id);
+    let version = req.version.max(1);
+
+    let mut uploaded_src: Option<PathBuf> = None;
+    if let Some(ref b64) = req.audio_base64 {
+        if !b64.trim().is_empty() {
+            let decoded = match decode_base64_payload(b64) {
+                Ok(b) if b.len() >= 44 && b.len() <= 64 * 1024 * 1024 => b,
+                Ok(_) => {
+                    return (
+                        StatusCode::BAD_REQUEST,
+                        Json(serde_json::json!({"error": "Uploaded WAV must be between 44 bytes and 64 MiB"})),
+                    )
+                        .into_response()
+                }
+                Err(e) => {
+                    return (
+                        StatusCode::BAD_REQUEST,
+                        Json(serde_json::json!({"error": e})),
+                    )
+                        .into_response()
+                }
+            };
+            let stems_dir = state
+                .storage_dir
+                .join("songs")
+                .join(&clean_id)
+                .join(format!("v{}", version))
+                .join("stems");
+            let dst = stems_dir.join("uploaded_stereo_source.wav");
+            let write_res = tokio::task::spawn_blocking(move || -> Result<PathBuf, String> {
+                let mut buf = AudioBuffer::from_wav_bytes(&decoded)
+                    .map_err(|e| format!("Invalid WAV upload: {}", e))?;
+                if buf.sample_rate != 48_000 {
+                    buf = buf.resample_linear(48_000);
+                }
+                std::fs::create_dir_all(&stems_dir).map_err(|e| e.to_string())?;
+                buf.to_wav_file_with_format(&dst, WavBitDepth::Pcm16)
+                    .map_err(|e| e.to_string())?;
+                Ok(dst)
+            })
+            .await;
+            match write_res {
+                Ok(Ok(p)) => uploaded_src = Some(p),
+                Ok(Err(e)) => {
+                    return (StatusCode::BAD_REQUEST, Json(serde_json::json!({"error": e}))).into_response()
+                }
+                Err(e) => {
+                    return (StatusCode::INTERNAL_SERVER_ERROR, Json(serde_json::json!({"error": e.to_string()}))).into_response()
+                }
+            }
+        }
+    }
+
+    let prefer_neural = req.prefer_neural.unwrap_or(true);
+    match state
+        .runner
+        .separate_stems_on_demand(&clean_id, version, uploaded_src, prefer_neural)
+        .await
+    {
+        Ok((updated_state, backend, stems)) => {
+            let audio_urls = build_audio_urls(&updated_state.song_id, updated_state.version);
+            Json(serde_json::json!({
+                "status": "success",
+                "song_id": updated_state.song_id,
+                "version": updated_state.version,
+                "backend": backend,
+                "separated_stems": stems,
+                "audio_urls": audio_urls,
+                "state": updated_state,
+            }))
+            .into_response()
+        }
+        Err(e) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(serde_json::json!({"status": "error", "error": format!("Stem separation failed: {}", e)})),
+        )
+            .into_response(),
+    }
+}
+
+#[derive(Debug, Default, Deserialize)]
+pub struct UploadLiveRecordingRequest {
+    pub wav_base64: String,
+    #[serde(default)]
+    pub normalize: Option<bool>,
+}
+
+/// POST /api/songs/:id/versions/:v/live-recording — Saves a live recorded mic take or uploaded local WAV
+/// into Channel 9 (`live_recording.wav`) so human performances share the AI song's studio reverb & analog bus.
+pub async fn handle_upload_live_recording(
+    State(state): State<AppState>,
+    AxumPath((song_id, version_raw)): AxumPath<(String, String)>,
+    Json(req): Json<UploadLiveRecordingRequest>,
+) -> Response {
+    let version = match version_raw.trim_start_matches(['v', 'V']).parse::<u32>() {
+        Ok(v) if v >= 1 => v,
+        _ => {
+            return (
+                StatusCode::BAD_REQUEST,
+                Json(serde_json::json!({"error": format!("Invalid version '{}'", version_raw)})),
+            )
+                .into_response()
+        }
+    };
+    let raw_clean_id = match CheckpointManager::sanitize_path_component(&song_id) {
+        Ok(id) => id,
+        Err(e) => {
+            return (
+                StatusCode::BAD_REQUEST,
+                Json(serde_json::json!({"error": e.to_string()})),
+            )
+                .into_response()
+        }
+    };
+    let clean_id = resolve_song_alias(&state.storage_dir, &raw_clean_id);
+
+    let decoded = match decode_base64_payload(&req.wav_base64) {
+        Ok(b) if b.len() >= 44 && b.len() <= 64 * 1024 * 1024 => b,
+        Ok(_) => {
+            return (
+                StatusCode::BAD_REQUEST,
+                Json(serde_json::json!({"error": "Live recording WAV payload must be 44 bytes..64 MiB"})),
+            )
+                .into_response()
+        }
+        Err(e) => {
+            return (StatusCode::BAD_REQUEST, Json(serde_json::json!({"error": e}))).into_response()
+        }
+    };
+
+    let stems_dir = state
+        .storage_dir
+        .join("songs")
+        .join(&clean_id)
+        .join(format!("v{}", version))
+        .join("stems");
+    let dst_path = stems_dir.join("live_recording.wav");
+    let do_norm = req.normalize.unwrap_or(true);
+
+    let save_res = tokio::task::spawn_blocking(move || -> Result<(PathBuf, f32), String> {
+        let mut buf = AudioBuffer::from_wav_bytes(&decoded)
+            .map_err(|e| format!("Invalid WAV audio payload: {}", e))?;
+        if buf.sample_rate != 48_000 {
+            buf = buf.resample_linear(48_000);
+        }
+        if do_norm && buf.peak_level() > 0.005 {
+            buf.normalize(-1.5);
+        }
+        buf.clamp(-0.96, 0.96);
+        let dur = buf.duration_secs();
+        std::fs::create_dir_all(&stems_dir).map_err(|e| e.to_string())?;
+        buf.to_wav_file_with_format(&dst_path, WavBitDepth::Pcm16)
+            .map_err(|e| e.to_string())?;
+        Ok((dst_path, dur))
+    })
+    .await;
+
+    let (saved_path, duration_secs) = match save_res {
+        Ok(Ok(v)) => v,
+        Ok(Err(e)) => {
+            return (StatusCode::BAD_REQUEST, Json(serde_json::json!({"error": e}))).into_response()
+        }
+        Err(e) => {
+            return (StatusCode::INTERNAL_SERVER_ERROR, Json(serde_json::json!({"error": e.to_string()}))).into_response()
+        }
+    };
+
+    if !is_path_contained_in_storage(&saved_path, &state.storage_dir) {
+        return (
+            StatusCode::FORBIDDEN,
+            Json(serde_json::json!({"error": "Path containment violation"})),
+        )
+            .into_response();
+    }
+
+    if let Ok(mut st) = state.runner.checkpointer().load_checkpoint(&clean_id, version).await {
+        st.set_stem(STEM_LIVE_RECORDING, saved_path.clone());
+        let _ = state
+            .runner
+            .checkpointer()
+            .save_checkpoint(&st, "live_recording_overdub")
+            .await;
+    }
+
+    let audio_url = format!(
+        "/api/songs/{}/versions/{}/audio/{}",
+        clean_id, version, STEM_LIVE_RECORDING
+    );
+    let audio_urls = build_audio_urls(&clean_id, version);
+    Json(serde_json::json!({
+        "status": "success",
+        "song_id": clean_id,
+        "version": version,
+        "stem": STEM_LIVE_RECORDING,
+        "duration_secs": duration_secs,
+        "audio_url": audio_url,
+        "audio_urls": audio_urls,
+    }))
+    .into_response()
+}
+
+#[derive(Debug, Default, Deserialize)]
+pub struct AutoMixRequest {
+    pub song_id: String,
+    #[serde(default = "default_version_one")]
+    pub version: u32,
+    #[serde(default)]
+    pub apply_bounce: bool,
+}
+
+/// POST /api/songs/auto-mix — Analyzes master + isolated stems for low-mid mud, harsh highs,
+/// stereo phase issues, and buried vocals, returning corrective EQ/Comp/Vocal/Master settings
+/// (and optionally bouncing v(N+1) immediately).
+pub async fn handle_auto_mix(
+    State(state): State<AppState>,
+    Json(req): Json<AutoMixRequest>,
+) -> Response {
+    let raw_clean_id = match CheckpointManager::sanitize_path_component(&req.song_id) {
+        Ok(id) => id,
+        Err(e) => {
+            return (
+                StatusCode::BAD_REQUEST,
+                Json(serde_json::json!({"error": e.to_string()})),
+            )
+                .into_response()
+        }
+    };
+    let clean_id = resolve_song_alias(&state.storage_dir, &raw_clean_id);
+    let version = req.version.max(1);
+
+    let song_state = match state.runner.checkpointer().load_checkpoint(&clean_id, version).await {
+        Ok(s) => s,
+        Err(e) => {
+            return (
+                StatusCode::NOT_FOUND,
+                Json(serde_json::json!({"error": format!("Song '{}' v{} not found: {}", clean_id, version, e)})),
+            )
+                .into_response()
+        }
+    };
+
+    let current_mix = song_state
+        .blueprint
+        .as_ref()
+        .map(|b| b.stem_mix.clone())
+        .unwrap_or_default();
+    let v_dir = state
+        .storage_dir
+        .join("songs")
+        .join(&clean_id)
+        .join(format!("v{}", version));
+    let master_path = song_state
+        .get_stem(STEM_FINAL_MASTER)
+        .cloned()
+        .unwrap_or_else(|| v_dir.join("final_master.wav"));
+    let stem_entries: Vec<(String, PathBuf)> = ALL_MIXER_STEMS
+        .iter()
+        .filter_map(|&chan_id| {
+            let p = match chan_id {
+                "vocals" => song_state
+                    .get_stem(STEM_RASPY_TENOR_VOCALS)
+                    .or_else(|| song_state.get_stem(STEM_YUE_VOCALS))
+                    .cloned(),
+                "drums" => song_state
+                    .get_stem(STEM_INPAINTED_DRUMS)
+                    .or_else(|| song_state.get_stem(STEM_DRUMS))
+                    .cloned(),
+                "guitar" => song_state
+                    .get_stem(STEM_INPAINTED_GUITAR)
+                    .or_else(|| song_state.get_stem(STEM_GUITAR))
+                    .cloned(),
+                "keys_synths" => song_state
+                    .get_stem(STEM_KEYS_SYNTHS)
+                    .or_else(|| song_state.get_stem(STEM_OTHER))
+                    .cloned(),
+                _ => song_state.get_stem(chan_id).cloned(),
+            };
+            p.map(|path| (chan_id.to_string(), path))
+        })
+        .collect();
+
+    let report_res = tokio::task::spawn_blocking(move || -> Result<music_dsp::mixer_dsp::AutoMixReport, String> {
+        let master_buf = AudioBuffer::from_wav_file(&master_path)
+            .map_err(|e| format!("Failed to read master WAV {:?}: {}", master_path, e))?;
+        let mut stem_bufs = HashMap::new();
+        for (k, p) in stem_entries {
+            if p.is_file() {
+                if let Ok(b) = AudioBuffer::from_wav_file(&p) {
+                    stem_bufs.insert(k, b);
+                }
+            }
+        }
+        Ok(analyze_and_autofix_mix(&master_buf, &stem_bufs, &current_mix))
+    })
+    .await;
+
+    let report = match report_res {
+        Ok(Ok(r)) => r,
+        Ok(Err(e)) => {
+            return (StatusCode::BAD_REQUEST, Json(serde_json::json!({"error": e}))).into_response()
+        }
+        Err(e) => {
+            return (StatusCode::INTERNAL_SERVER_ERROR, Json(serde_json::json!({"error": e.to_string()}))).into_response()
+        }
+    };
+
+    if req.apply_bounce {
+        match state
+            .runner
+            .mix_and_master_song(&clean_id, version, report.recommended_mix.clone())
+            .await
+        {
+            Ok(bounced) => {
+                let audio_urls = build_audio_urls(&bounced.song_id, bounced.version);
+                return Json(serde_json::json!({
+                    "status": "success",
+                    "song_id": bounced.song_id,
+                    "from_version": version,
+                    "bounced_version": bounced.version,
+                    "diagnostics": report.diagnostics,
+                    "fixes_applied": report.fixes_applied,
+                    "recommended_mix": report.recommended_mix,
+                    "audio_urls": audio_urls,
+                    "state": bounced,
+                }))
+                .into_response();
+            }
+            Err(e) => {
+                return (
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    Json(serde_json::json!({"error": format!("Auto-mix bounce failed: {}", e)})),
+                )
+                    .into_response();
+            }
+        }
+    }
+
+    Json(serde_json::json!({
+        "status": "success",
+        "song_id": clean_id,
+        "version": version,
+        "diagnostics": report.diagnostics,
+        "fixes_applied": report.fixes_applied,
+        "recommended_mix": report.recommended_mix,
+    }))
+    .into_response()
+}
+
+#[derive(Debug, Default, Deserialize)]
+pub struct WaveformQuery {
+    #[serde(default)]
+    pub bars: Option<usize>,
+}
+
+/// GET /api/songs/:id/versions/:v/waveform/:stem — Returns real decoded PCM 3-band OpenDJ
+/// stem-colored waveform bars (low=cyan/blue, mid=emerald, high=amber) + phase correlation.
+pub async fn handle_colored_waveform(
+    State(state): State<AppState>,
+    AxumPath((song_id, version_raw, stem)): AxumPath<(String, String, String)>,
+    Query(query): Query<WaveformQuery>,
+) -> Response {
+    let version = match version_raw.trim_start_matches(['v', 'V']).parse::<u32>() {
+        Ok(v) if v >= 1 => v,
+        _ => {
+            return (
+                StatusCode::BAD_REQUEST,
+                Json(serde_json::json!({"error": format!("Invalid version '{}'", version_raw)})),
+            )
+                .into_response()
+        }
+    };
+    let raw_clean_id = match CheckpointManager::sanitize_path_component(&song_id) {
+        Ok(id) => id,
+        Err(e) => {
+            return (
+                StatusCode::BAD_REQUEST,
+                Json(serde_json::json!({"error": e.to_string()})),
+            )
+                .into_response()
+        }
+    };
+    let clean_id = resolve_song_alias(&state.storage_dir, &raw_clean_id);
+    let clean_stem = match CheckpointManager::sanitize_path_component(&stem) {
+        Ok(s) => s,
+        Err(e) => {
+            return (
+                StatusCode::BAD_REQUEST,
+                Json(serde_json::json!({"error": e.to_string()})),
+            )
+                .into_response()
+        }
+    };
+    let raw_stem = clean_stem.strip_suffix(".wav").unwrap_or(&clean_stem);
+
+    let v_dir = state
+        .storage_dir
+        .join("songs")
+        .join(&clean_id)
+        .join(format!("v{}", version));
+    let mut candidates = vec![
+        v_dir.join(format!("{}.wav", raw_stem)),
+        v_dir.join("stems").join(format!("{}.wav", raw_stem)),
+    ];
+    if raw_stem == "master" || raw_stem == "final_master" {
+        candidates.insert(0, v_dir.join("final_master.wav"));
+    } else if raw_stem == "vocals" {
+        candidates.insert(0, v_dir.join("stems").join("raspy_tenor_vocals.wav"));
+        candidates.push(v_dir.join("stems").join("yue_vocals.wav"));
+    } else if raw_stem == "drums" {
+        candidates.insert(0, v_dir.join("stems").join("inpainted_drums.wav"));
+    } else if raw_stem == "guitar" {
+        candidates.insert(0, v_dir.join("stems").join("inpainted_guitar.wav"));
+    } else if raw_stem == "keys_synths" {
+        candidates.push(v_dir.join("stems").join("other.wav"));
+    }
+
+    if let Ok(st) = state.runner.checkpointer().load_checkpoint(&clean_id, version).await {
+        if let Some(p) = st.get_stem(raw_stem) {
+            candidates.insert(0, p.clone());
+        }
+    }
+
+    let found = candidates.into_iter().find(|p| p.is_file());
+    let path = match found {
+        Some(p) if is_path_contained_in_storage(&p, &state.storage_dir) => p,
+        Some(_) => {
+            return (
+                StatusCode::FORBIDDEN,
+                Json(serde_json::json!({"error": "Access denied"})),
+            )
+                .into_response()
+        }
+        None => {
+            return (
+                StatusCode::NOT_FOUND,
+                Json(serde_json::json!({"error": format!("Stem '{}' not found for {} v{}", raw_stem, clean_id, version)})),
+            )
+                .into_response()
+        }
+    };
+
+    let num_bars = query.bars.unwrap_or(220).clamp(32, 640);
+    let wf_res = tokio::task::spawn_blocking(move || -> Result<music_dsp::mixer_dsp::ColoredWaveformData, String> {
+        let buf = AudioBuffer::from_wav_file(&path).map_err(|e| e.to_string())?;
+        Ok(extract_colored_waveform(&buf, num_bars))
+    })
+    .await;
+
+    match wf_res {
+        Ok(Ok(wf)) => Json(wf).into_response(),
+        Ok(Err(e)) => (StatusCode::INTERNAL_SERVER_ERROR, Json(serde_json::json!({"error": e}))).into_response(),
+        Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, Json(serde_json::json!({"error": e.to_string()}))).into_response(),
     }
 }
 
@@ -2495,9 +3066,28 @@ pub async fn handle_pull_open_weight_model(
 // Static File Serving
 // ---------------------------------------------------------------------------
 
+fn resolve_webui_asset(filename: &str) -> Option<PathBuf> {
+    let mut candidates = vec![
+        PathBuf::from("crates/music_cli/webui").join(filename),
+        PathBuf::from("webui").join(filename),
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("webui").join(filename),
+    ];
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(dir) = exe.parent() {
+            candidates.push(dir.join("webui").join(filename));
+            if let Some(p1) = dir.parent() {
+                candidates.push(p1.join("webui").join(filename));
+                if let Some(p2) = p1.parent() {
+                    candidates.push(p2.join("crates/music_cli/webui").join(filename));
+                }
+            }
+        }
+    }
+    candidates.into_iter().find(|p| p.is_file())
+}
+
 pub async fn handle_index() -> Response {
-    let index_path = Path::new("crates/music_cli/webui/index.html");
-    if index_path.exists() {
+    if let Some(index_path) = resolve_webui_asset("index.html") {
         if let Ok(content) = tokio::fs::read_to_string(index_path).await {
             return Response::builder()
                 .status(StatusCode::OK)
@@ -2516,8 +3106,7 @@ pub async fn handle_index() -> Response {
 }
 
 pub async fn handle_styles() -> Response {
-    let css_path = Path::new("crates/music_cli/webui/styles.css");
-    if css_path.exists() {
+    if let Some(css_path) = resolve_webui_asset("styles.css") {
         if let Ok(content) = tokio::fs::read_to_string(css_path).await {
             return Response::builder()
                 .status(StatusCode::OK)
@@ -2534,8 +3123,7 @@ pub async fn handle_styles() -> Response {
 }
 
 pub async fn handle_app_js() -> Response {
-    let js_path = Path::new("crates/music_cli/webui/app.js");
-    if js_path.exists() {
+    if let Some(js_path) = resolve_webui_asset("app.js") {
         if let Ok(content) = tokio::fs::read_to_string(js_path).await {
             return Response::builder()
                 .status(StatusCode::OK)
@@ -2548,6 +3136,23 @@ pub async fn handle_app_js() -> Response {
         .status(StatusCode::OK)
         .header(header::CONTENT_TYPE, "application/javascript; charset=utf-8")
         .body(Body::from("console.log('MusicStudio UI loaded');"))
+        .unwrap()
+}
+
+pub async fn handle_pro_mixer_js() -> Response {
+    if let Some(js_path) = resolve_webui_asset("pro_mixer.js") {
+        if let Ok(content) = tokio::fs::read_to_string(js_path).await {
+            return Response::builder()
+                .status(StatusCode::OK)
+                .header(header::CONTENT_TYPE, "application/javascript; charset=utf-8")
+                .body(Body::from(content))
+                .unwrap();
+        }
+    }
+    Response::builder()
+        .status(StatusCode::OK)
+        .header(header::CONTENT_TYPE, "application/javascript; charset=utf-8")
+        .body(Body::from("console.log('ProMixer module loaded');"))
         .unwrap()
 }
 
@@ -3525,6 +4130,8 @@ pub fn create_router(state: AppState) -> Router {
         .route("/api/songs", get(handle_list_songs))
         .route("/api/songs/create", post(handle_create_song))
         .route("/api/songs/mix", post(handle_mix_song))
+        .route("/api/songs/auto-mix", post(handle_auto_mix))
+        .route("/api/songs/separate-stems", post(handle_separate_stems))
         .route("/api/songs/iterate", post(handle_iterate_song))
         .route("/api/songs/regenerate-stem", post(handle_regenerate_stem))
         .route("/api/songs/master", post(handle_master_song))
@@ -3532,6 +4139,8 @@ pub fn create_router(state: AppState) -> Router {
         .route("/api/songs/revert", post(handle_revert_song))
         .route("/api/songs/:id/like", post(handle_toggle_song_like))
         .route("/api/songs/:id/versions", get(handle_list_versions))
+        .route("/api/songs/:id/versions/:v/live-recording", post(handle_upload_live_recording))
+        .route("/api/songs/:id/versions/:v/waveform/:stem", get(handle_colored_waveform))
         .route("/api/songs/:id/versions/:v/audio/:stem", get(handle_stream_audio))
         .route("/api/songs/:id/:version/audio/:file", get(handle_stream_audio))
         // Unique Album Studio Endpoints
@@ -3551,6 +4160,7 @@ pub fn create_router(state: AppState) -> Router {
         .route("/index.html", get(handle_index))
         .route("/styles.css", get(handle_styles))
         .route("/app.js", get(handle_app_js))
+        .route("/pro_mixer.js", get(handle_pro_mixer_js))
         .layer(CorsLayer::permissive())
         .layer(DefaultBodyLimit::max(2 * 1024 * 1024 * 1024))
         .with_state(state)
@@ -3710,6 +4320,7 @@ fn build_audio_urls(song_id: &str, version: u32) -> HashMap<String, String> {
         STEM_KEYS_SYNTHS,
         STEM_PERCUSSION_FILLS,
         STEM_AMBIENCE_FX,
+        STEM_LIVE_RECORDING,
         STEM_OTHER,
         STEM_INPAINTED_GUITAR,
         STEM_INPAINTED_DRUMS,

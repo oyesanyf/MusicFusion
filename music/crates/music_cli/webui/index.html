@@ -405,15 +405,18 @@
                 <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
                   <label for="hero-genre-select" class="visually-hidden">Musical Style</label>
                   <select id="hero-genre-select" class="version-select" title="Select Musical Style">
-                    <option value="Acoustic Folk &amp; Poem Ballad" selected>🪕 Acoustic Folk &amp; Poem Ballad (80 BPM)</option>
+                    <option value="" selected>✨ Auto-Detect from Prompt (Natural Language)</option>
+                    <option value="Global Radio Pop Hit">✨ Pop / Synthpop (122 BPM)</option>
+                    <option value="Acoustic Folk &amp; Poem Ballad">🪕 Acoustic Folk &amp; Poem Ballad (80 BPM)</option>
                     <option value="Roots Reggae">🇯🇲 Roots Reggae (76 BPM)</option>
-                    <option value="Afrobeats">🌍 Afrobeats (104 BPM)</option>
+                    <option value="Afrobeats">🌍 Afrobeats (105 BPM)</option>
                     <option value="Amapiano">🎹 Amapiano (113 BPM)</option>
                     <option value="Soul / Gospel">🎤 Soul &amp; Gospel (72 BPM)</option>
                     <option value="Blues Rock">🎸 Blues Rock (120 BPM)</option>
                     <option value="Hip-Hop / Trap">🥁 Hip-Hop / Trap (140 BPM)</option>
                     <option value="Jazz Fusion">🎷 Jazz Fusion (128 BPM)</option>
                     <option value="EDM / House">⚡ EDM / House (126 BPM)</option>
+                    <option value="Cinematic Orchestral">🎻 Cinematic Orchestral (80 BPM)</option>
                   </select>
                   <button type="button" class="rate-btn" id="btn-hero-back-studio" title="Return to Active Song Player">🎧 Back to Active Song</button>
                 </div>
@@ -610,6 +613,10 @@
                   <span class="telemetry-label">Judge:</span>
                   <span class="telemetry-val" id="telem-judge">9.4 / 10.0</span>
                 </div>
+                <div class="telemetry-pill" title="Stereo Phase Correlation (-1.0 out-of-phase to +1.0 mono-coherent)">
+                  <span class="telemetry-label">Phase:</span>
+                  <span class="telemetry-val" id="telem-phase">+0.92</span>
+                </div>
               </div>
 
               <!-- Action Callout: Ask Iteration Co-Pilot LLM -->
@@ -684,22 +691,26 @@
                 <textarea id="card-tts-text-input" class="chatgpt-nl-textarea" rows="2" style="min-height:55px; font-size:12.5px; padding:8px 10px; border-radius:8px; background:var(--bg-canvas); border:1px solid var(--border-color);" placeholder="Enter lyrics or spoken hook to synthesize directly into this song version..."></textarea>
               </div>
 
-              <!-- Collapsible Drawer 1: 8-Channel WebAudio DAW Mixer & Stems Studio (Auto-Expanded) -->
+              <!-- Collapsible Drawer 1: 9-Channel Pro DAW Mixer, Vocal Sculptor & Master Console -->
               <div class="card-collapsible-section">
                 <button type="button" class="section-toggle-btn" id="toggle-stems-btn" aria-expanded="true">
                   <span class="toggle-icon">▾</span>
-                  <span class="toggle-title">🎛️ 8-Channel DAW Stem Mixer &amp; Master Bounce Studio</span>
-                  <span class="toggle-badge">8 Canonical Stems • Live WebAudio DSP</span>
+                  <span class="toggle-title">🎛️ 9-Channel Pro DAW Mixer, Vocal Sculptor &amp; Mastering Console</span>
+                  <span class="toggle-badge">8 AI Stems + Live Overdub • OpenDJ FX &amp; Auto-Mix</span>
                 </button>
 
                 <div class="section-collapsible-body" id="stems-drawer-body">
                   <div class="stems-global-actions">
-                    <button type="button" class="stem-global-btn" id="btn-play-all-stems">▶ Play All Active Stems</button>
+                    <button type="button" class="stem-global-btn" id="btn-play-all-stems">▶ Play Synchronized Stems</button>
                     <button type="button" class="stem-global-btn" id="btn-stop-all-stems">⏹ Stop All Stems</button>
                     <button type="button" class="stem-global-btn" id="btn-unmute-all">Reset Mute/Solo</button>
+                    <button type="button" class="stem-global-btn btn-accent-sep" id="btn-separate-stems">🔀 Split Stems (Source Separation)</button>
+                    <input type="file" id="input-separate-local-wav" accept=".wav,audio/wav" class="visually-hidden">
+                    <label for="input-separate-local-wav" class="stem-global-btn" role="button" tabindex="0">📂 Split Local WAV</label>
+                    <button type="button" class="stem-global-btn btn-accent-autofix" id="btn-auto-fix-mix">🩺 Auto-Fix AI Mix (Mud / Harsh / Phase / Vocals)</button>
                     <div class="mixer-preset-wrap">
                       <label for="mixer-preset-select" class="visually-hidden">Mixer Preset</label>
-                      <select id="mixer-preset-select" class="profile-select" title="Apply 8-Channel Mixer Preset">
+                      <select id="mixer-preset-select" class="profile-select" title="Apply Mixer Preset">
                         <option value="custom" selected>Mixer Preset: Custom</option>
                         <option value="vocal_forward">Preset: Vocal Forward (+3.0 dB Lead)</option>
                         <option value="warm_bass">Preset: Warm Tape Sub-Bass</option>
@@ -711,33 +722,155 @@
                     <div class="remaster-inline-wrap">
                       <label for="mastering-profile-select" class="visually-hidden">Mastering Profile</label>
                       <select id="mastering-profile-select" class="profile-select">
-                        <option value="WarmAnalogTape" selected>Profile: 1970s Warm Analog Tape</option>
-                        <option value="ModernPunchy">Profile: Modern Punchy Hit</option>
-                        <option value="ClubSubHeavy">Profile: Club Sub-Heavy Bass</option>
-                        <option value="WideOrchestral">Profile: Wide Cinematic Orchestral</option>
-                        <option value="IntimateJazz">Profile: Intimate Acoustic / Jazz</option>
+                        <option value="StuderA800Tape1970s" selected>Profile: 1970s Studer A800 Analog Tape</option>
+                        <option value="ModernPunchyPop">Profile: Modern Radio Pop Master</option>
+                        <option value="ClubEdmSubHeavy">Profile: Club EDM Sub-Heavy Bass</option>
+                        <option value="CinematicOrchestral">Profile: Wide Cinematic Orchestral</option>
+                        <option value="AudiophileJazz">Profile: Intimate Audiophile Jazz</option>
                       </select>
                       <button type="button" class="stem-remaster-btn" id="btn-remaster-track">🎚️ Re-Master Track</button>
                     </div>
                   </div>
 
+                  <!-- Auto-Mix Spectral & Phase Diagnostics Banner -->
+                  <div id="automix-diagnostics-panel" class="automix-diagnostics-panel hidden" role="status" aria-live="polite"></div>
+
+                  <!-- Dedicated Vocal Sculpting Console (Every Aspect of Vocals) -->
+                  <fieldset class="pro-console-fieldset" id="vocal-sculpt-console">
+                    <legend class="pro-console-legend">🎤 Dedicated Vocal Sculpting Console (Pitch • Formant • Rasp • De-Esser • Choir • Ducking)</legend>
+                    <div class="pro-console-grid">
+                      <div class="pro-field">
+                        <label for="vs-archetype">Vocal Timbre Archetype</label>
+                        <select id="vs-archetype" class="profile-select">
+                          <option value="auto" selected>Auto (Match Genre/Prompt)</option>
+                          <option value="jamaican_tenor">Raspy Jamaican Male Tenor</option>
+                          <option value="soulful_rnb_soprano">Soulful R&amp;B / Pop Soprano</option>
+                          <option value="gritty_rock_baritone">Gritty Rock / Blues Baritone</option>
+                          <option value="warm_acoustic_crooner">Warm Acoustic / Jazz Crooner</option>
+                          <option value="operatic_choral">Operatic / Gospel Choral</option>
+                          <option value="rap_cadence">Crisp Hip-Hop / Rap Cadence</option>
+                        </select>
+                      </div>
+                      <label class="pro-slider-field" for="vs-pitch">
+                        <span>Pitch Shift <strong id="val-vs-pitch">0.0 st</strong></span>
+                        <input type="range" id="vs-pitch" min="-12" max="12" step="0.5" value="0">
+                      </label>
+                      <label class="pro-slider-field" for="vs-formant">
+                        <span>Formant / Timbre <strong id="val-vs-formant">0%</strong></span>
+                        <input type="range" id="vs-formant" min="-1" max="1" step="0.05" value="0">
+                      </label>
+                      <label class="pro-slider-field" for="vs-rasp">
+                        <span>Vocal Rasp / Grit <strong id="val-vs-rasp">35%</strong></span>
+                        <input type="range" id="vs-rasp" min="0" max="1" step="0.05" value="0.35">
+                      </label>
+                      <label class="pro-slider-field" for="vs-deesser">
+                        <span>De-Esser (6.8 kHz) <strong id="val-vs-deesser">3.0 dB</strong></span>
+                        <input type="range" id="vs-deesser" min="0" max="12" step="0.5" value="3.0">
+                      </label>
+                      <label class="pro-slider-field" for="vs-presence">
+                        <span>Vocal Presence (3.2k) <strong id="val-vs-presence">+2.0 dB</strong></span>
+                        <input type="range" id="vs-presence" min="-6" max="10" step="0.5" value="2.0">
+                      </label>
+                      <label class="pro-slider-field" for="vs-air">
+                        <span>Silky Vocal Air (10k) <strong id="val-vs-air">+1.2 dB</strong></span>
+                        <input type="range" id="vs-air" min="-6" max="10" step="0.5" value="1.2">
+                      </label>
+                      <label class="pro-slider-field" for="vs-comp">
+                        <span>Vocal Leveler Comp <strong id="val-vs-comp">45%</strong></span>
+                        <input type="range" id="vs-comp" min="0" max="1" step="0.05" value="0.45">
+                      </label>
+                      <label class="pro-slider-field" for="vs-harmony-lvl">
+                        <span>Backing Choir Level <strong id="val-vs-harmony-lvl">45%</strong></span>
+                        <input type="range" id="vs-harmony-lvl" min="0" max="1" step="0.05" value="0.45">
+                      </label>
+                      <label class="pro-slider-field" for="vs-harmony-spread">
+                        <span>Choir Stereo Spread <strong id="val-vs-harmony-spread">125%</strong></span>
+                        <input type="range" id="vs-harmony-spread" min="0" max="2" step="0.05" value="1.25">
+                      </label>
+                      <label class="pro-slider-field" for="vs-duck">
+                        <span>Vocal Sidechain Duck <strong id="val-vs-duck">-2.6 dB</strong></span>
+                        <input type="range" id="vs-duck" min="0" max="9" step="0.2" value="2.6">
+                      </label>
+                      <label class="pro-slider-field" for="vs-room">
+                        <span>Shared Studio Room <strong id="val-vs-room">22%</strong></span>
+                        <input type="range" id="vs-room" min="0" max="1" step="0.05" value="0.22">
+                      </label>
+                    </div>
+                  </fieldset>
+
+                  <!-- Master Bus Mastering Chain, Stereo Phase & Multi-Zone Output Routing -->
+                  <fieldset class="pro-console-fieldset" id="master-bus-console">
+                    <legend class="pro-console-legend">🎚️ Master Bus Mastering Chain, Phase Hygiene &amp; Hardware Zone Routing</legend>
+                    <div class="pro-console-grid">
+                      <label class="pro-slider-field" for="mixer-master-gain-slider">
+                        <span>Master Gain <strong id="val-mixer-master-gain">+0.0 dB</strong></span>
+                        <input type="range" id="mixer-master-gain-slider" min="-18" max="6" step="0.5" value="0">
+                      </label>
+                      <label class="pro-slider-field" for="mb-mud-cut">
+                        <span>Low-Mid Mud Cut (260Hz) <strong id="val-mb-mud-cut">-1.2 dB</strong></span>
+                        <input type="range" id="mb-mud-cut" min="-9" max="3" step="0.2" value="-1.2">
+                      </label>
+                      <label class="pro-slider-field" for="mb-harsh-tame">
+                        <span>AI Harsh Tame (6.5kHz) <strong id="val-mb-harsh-tame">-0.8 dB</strong></span>
+                        <input type="range" id="mb-harsh-tame" min="-9" max="3" step="0.2" value="-0.8">
+                      </label>
+                      <label class="pro-slider-field" for="mb-air-boost">
+                        <span>Mastering Air (12kHz) <strong id="val-mb-air-boost">+0.6 dB</strong></span>
+                        <input type="range" id="mb-air-boost" min="-6" max="6" step="0.2" value="0.6">
+                      </label>
+                      <label class="pro-slider-field" for="mb-comp-thresh">
+                        <span>Bus Glue Thresh <strong id="val-mb-comp-thresh">-12.0 dB</strong></span>
+                        <input type="range" id="mb-comp-thresh" min="-30" max="0" step="0.5" value="-12">
+                      </label>
+                      <label class="pro-slider-field" for="mb-comp-ratio">
+                        <span>Bus Glue Ratio <strong id="val-mb-comp-ratio">2.2:1</strong></span>
+                        <input type="range" id="mb-comp-ratio" min="1" max="10" step="0.2" value="2.2">
+                      </label>
+                      <label class="pro-slider-field" for="mixer-warmth-slider">
+                        <span>Studer Tape Drive <strong id="val-mixer-warmth">55%</strong></span>
+                        <input type="range" id="mixer-warmth-slider" min="0" max="1" step="0.05" value="0.55">
+                      </label>
+                      <label class="pro-slider-field" for="mb-stereo-width">
+                        <span>Master Stereo Width <strong id="val-mb-stereo-width">115%</strong></span>
+                        <input type="range" id="mb-stereo-width" min="0" max="2" step="0.05" value="1.15">
+                      </label>
+                      <label class="pro-slider-field" for="mb-sub-mono">
+                        <span>Sub-Bass Mono Lock <strong id="val-mb-sub-mono">110 Hz</strong></span>
+                        <input type="range" id="mb-sub-mono" min="20" max="250" step="5" value="110">
+                      </label>
+                      <label class="pro-slider-field" for="mb-target-lufs">
+                        <span>Target Loudness <strong id="val-mb-target-lufs">-14.0 LUFS</strong></span>
+                        <input type="range" id="mb-target-lufs" min="-24" max="-6" step="0.5" value="-14">
+                      </label>
+                      <label class="pro-slider-field" for="mb-zone-main">
+                        <span>Zone 1: Main Monitors <strong id="val-mb-zone-main">+0.0 dB</strong></span>
+                        <input type="range" id="mb-zone-main" min="-24" max="6" step="0.5" value="0">
+                      </label>
+                      <label class="pro-slider-field" for="mb-zone-cue">
+                        <span>Zone 2: Cue / Phones <strong id="val-mb-zone-cue">+0.0 dB</strong></span>
+                        <input type="range" id="mb-zone-cue" min="-24" max="6" step="0.5" value="0">
+                      </label>
+                      <label class="pro-slider-field" for="mb-zone-sub">
+                        <span>Zone 3: Booth / Sub <strong id="val-mb-zone-sub">+0.0 dB</strong></span>
+                        <input type="range" id="mb-zone-sub" min="-24" max="6" step="0.5" value="0">
+                      </label>
+                      <div class="pro-field pro-phase-box">
+                        <button type="button" class="stem-global-btn" id="btn-mb-mono-check" aria-pressed="false">🔘 Mono Sum Phase Check</button>
+                        <div class="phase-corr-meter" title="Real-time Stereo Phase Correlation (-1 to +1)">
+                          <span class="phase-corr-label">Phase Corr: <strong id="val-phase-corr">+0.92</strong></span>
+                          <div class="phase-corr-track"><div class="phase-corr-needle" id="phase-corr-needle" style="left:96%;"></div></div>
+                        </div>
+                      </div>
+                    </div>
+                  </fieldset>
+
                   <!-- AI Mix Copilot & Non-Destructive Bounce Action Bar -->
                   <div class="mixer-copilot-bar">
-                    <div class="mixer-bus-controls">
-                      <label for="mixer-master-gain-slider" class="bus-slider-label">
-                        Master Bus: <span id="val-mixer-master-gain">+0.0 dB</span>
-                      </label>
-                      <input type="range" id="mixer-master-gain-slider" min="-12" max="6" step="0.5" value="0">
-                      <label for="mixer-warmth-slider" class="bus-slider-label">
-                        Tape Warmth: <span id="val-mixer-warmth">35%</span>
-                      </label>
-                      <input type="range" id="mixer-warmth-slider" min="0" max="1" step="0.05" value="0.35">
-                    </div>
-                    <div class="mixer-copilot-actions">
+                    <div class="mixer-copilot-actions" style="width:100%;">
                       <label for="mix-copilot-goal-input" class="visually-hidden">Mix Goal for Gate 4 Copilot</label>
-                      <input type="text" id="mix-copilot-goal-input" class="mix-goal-input" maxlength="160" placeholder="Mix goal (e.g., Bring vocals forward, widen guitars, tighten 60 Hz bass)...">
+                      <input type="text" id="mix-copilot-goal-input" class="mix-goal-input" maxlength="160" placeholder="Mix goal (e.g., Clear 280 Hz mud, push vocals +2.5 dB forward, add 3/8 dub echo, widen choir)...">
                       <button type="button" class="btn-mix-copilot" id="btn-ask-mix-copilot">✨ AI Mix Copilot (Gate 4)</button>
-                      <button type="button" class="btn-save-mix-bounce" id="btn-save-mix-version">💾 Save Mix as New Version</button>
+                      <button type="button" class="btn-save-mix-bounce" id="btn-save-mix-version">💾 Bounce Full 9-Ch Mix as New Version</button>
                     </div>
                   </div>
                   <div id="mix-copilot-status" class="mix-copilot-status hidden" role="status" aria-live="polite"></div>
@@ -966,6 +1099,178 @@
                         <label class="daw-knob-field"><span>Reverb <strong class="val-reverb">25%</strong></span><input type="range" class="stem-reverb" data-stem="ambience_fx" min="0" max="1" step="0.05" value="0.25" aria-label="Ambience and FX Reverb Send"></label>
                       </div>
                       <audio class="stem-audio-element" data-stem="ambience_fx" crossorigin="anonymous" preload="metadata" src=""></audio>
+                    </div>
+
+                    <!-- Channel 9: Live Human Recording / Overdub Blend -->
+                    <div class="stem-strip daw-channel-strip live-overdub-strip" data-stem="live_recording">
+                      <div class="stem-strip-header">
+                        <div class="stem-info">
+                          <span class="stem-icon">🎙️</span>
+                          <div class="stem-meta">
+                            <span class="stem-name">Live Human Recording</span>
+                            <span class="stem-type" id="live-rec-status-text">live_recording.wav • Record Mic or Upload Live Stem</span>
+                          </div>
+                        </div>
+                        <div class="stem-meter-actions">
+                          <div class="stem-vu-meter" title="Live Channel Meter"><div class="stem-vu-fill" data-vu-stem="live_recording"></div></div>
+                          <button type="button" class="stem-btn solo" data-stem="live_recording" aria-pressed="false" title="Solo">S</button>
+                          <button type="button" class="stem-btn mute" data-stem="live_recording" aria-pressed="false" title="Mute">M</button>
+                          <button type="button" class="stem-regen-btn btn-record-live" id="btn-record-live-overdub" aria-pressed="false">⏺ Rec Mic</button>
+                          <input type="file" id="input-live-overdub-wav" accept=".wav,audio/*" class="visually-hidden">
+                          <label for="input-live-overdub-wav" class="stem-regen-btn" role="button" tabindex="0">📂 Upload</label>
+                        </div>
+                      </div>
+                      <div class="daw-controls-grid">
+                        <label class="daw-knob-field"><span>Gain <strong class="val-gain-db" data-val-stem="live_recording">+0.5 dB</strong></span><input type="range" class="stem-gain-db" data-stem="live_recording" min="-24" max="6" step="0.5" value="0.5" aria-label="Live Recording Gain dB"></label>
+                        <label class="daw-knob-field"><span>Pan <strong class="val-pan" data-val-pan="live_recording">C</strong></span><input type="range" class="stem-pan" data-stem="live_recording" min="-1" max="1" step="0.05" value="0" aria-label="Live Recording Pan"></label>
+                        <label class="daw-knob-field"><span>Low 100Hz <strong class="val-eq-low">0.0 dB</strong></span><input type="range" class="stem-eq-low" data-stem="live_recording" min="-12" max="12" step="0.5" value="0" aria-label="Live Recording Low EQ"></label>
+                        <label class="daw-knob-field"><span>Mid 1kHz <strong class="val-eq-mid">0.0 dB</strong></span><input type="range" class="stem-eq-mid" data-stem="live_recording" min="-12" max="12" step="0.5" value="0" aria-label="Live Recording Mid EQ"></label>
+                        <label class="daw-knob-field"><span>High 10kHz <strong class="val-eq-high">0.0 dB</strong></span><input type="range" class="stem-eq-high" data-stem="live_recording" min="-12" max="12" step="0.5" value="0" aria-label="Live Recording High EQ"></label>
+                        <label class="daw-knob-field"><span>Reverb <strong class="val-reverb">16%</strong></span><input type="range" class="stem-reverb" data-stem="live_recording" min="0" max="1" step="0.05" value="0.16" aria-label="Live Recording Reverb Send"></label>
+                      </div>
+                      <audio class="stem-audio-element" data-stem="live_recording" crossorigin="anonymous" preload="metadata" src=""></audio>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Collapsible Drawer: OpenDJ-Inspired Dual-Deck A/B Performance & Mix-Compare Console -->
+              <div class="card-collapsible-section" id="opendj-section">
+                <button type="button" class="section-toggle-btn" id="toggle-opendj-btn" aria-expanded="false">
+                  <span class="toggle-icon">▸</span>
+                  <span class="toggle-title">🎧 OpenDJ Dual-Deck A/B Mixing, Crossfader &amp; Performance Console</span>
+                  <span class="toggle-badge">Dual Decks • Key Lock • Hot Cues • Loops • Instant Stem Kills</span>
+                </button>
+                <div class="section-collapsible-body collapsed" id="opendj-drawer-body">
+                  <div class="opendj-grid">
+                    <!-- DECK A -->
+                    <div class="opendj-deck" id="opendj-deck-a" data-deck="A">
+                      <div class="opendj-deck-header">
+                        <span class="opendj-deck-badge deck-a">DECK A</span>
+                        <label for="opendj-select-a" class="visually-hidden">Load Track into Deck A</label>
+                        <select id="opendj-select-a" class="profile-select opendj-track-select"></select>
+                        <span class="opendj-bpm-readout" id="opendj-bpm-a">120.0 BPM</span>
+                      </div>
+                      <canvas id="opendj-wave-a" class="opendj-wave-canvas" width="420" height="56" title="Click to seek Deck A"></canvas>
+                      <div class="opendj-transport-row">
+                        <button type="button" class="stem-global-btn opendj-play-btn" data-deck="A">▶ Play A</button>
+                        <button type="button" class="stem-global-btn opendj-sync-btn" data-deck="A">⚡ Sync A→B</button>
+                        <button type="button" class="stem-global-btn opendj-keylock-btn active" data-deck="A" aria-pressed="true">🔒 Key Lock</button>
+                        <span class="opendj-time" id="opendj-time-a">00:00</span>
+                      </div>
+                      <div class="opendj-slider-row">
+                        <label class="pro-slider-field" for="opendj-tempo-a">
+                          <span>Tempo / Pitch <strong id="val-opendj-tempo-a">0.0%</strong></span>
+                          <input type="range" id="opendj-tempo-a" min="-16" max="16" step="0.2" value="0">
+                        </label>
+                        <label class="pro-slider-field" for="opendj-filter-a">
+                          <span>Color Filter (LPF/HPF) <strong id="val-opendj-filter-a">Flat</strong></span>
+                          <input type="range" id="opendj-filter-a" min="-1" max="1" step="0.02" value="0">
+                        </label>
+                      </div>
+                      <div class="opendj-pads-row">
+                        <span class="opendj-mini-label">Hot Cues:</span>
+                        <button type="button" class="opendj-cue-pad" data-deck="A" data-cue="0">Cue 1</button>
+                        <button type="button" class="opendj-cue-pad" data-deck="A" data-cue="1">Cue 2</button>
+                        <button type="button" class="opendj-cue-pad" data-deck="A" data-cue="2">Cue 3</button>
+                        <button type="button" class="opendj-cue-pad" data-deck="A" data-cue="3">Cue 4</button>
+                        <button type="button" class="opendj-cue-clear" data-deck="A" title="Clear Hot Cues on Deck A">✕</button>
+                      </div>
+                      <div class="opendj-pads-row">
+                        <span class="opendj-mini-label">Beat Loop:</span>
+                        <button type="button" class="opendj-loop-btn active" data-deck="A" data-bars="0">Off</button>
+                        <button type="button" class="opendj-loop-btn" data-deck="A" data-bars="0.5">1/2</button>
+                        <button type="button" class="opendj-loop-btn" data-deck="A" data-bars="1">1</button>
+                        <button type="button" class="opendj-loop-btn" data-deck="A" data-bars="2">2</button>
+                        <button type="button" class="opendj-loop-btn" data-deck="A" data-bars="4">4</button>
+                        <button type="button" class="opendj-loop-btn" data-deck="A" data-bars="8">8</button>
+                      </div>
+                      <div class="opendj-pads-row">
+                        <span class="opendj-mini-label">Stem Kill:</span>
+                        <button type="button" class="opendj-kill-btn" data-deck="A" data-kill="vocals" aria-pressed="false">🎤 Vocals</button>
+                        <button type="button" class="opendj-kill-btn" data-deck="A" data-kill="drums" aria-pressed="false">🥁 Drums</button>
+                        <button type="button" class="opendj-kill-btn" data-deck="A" data-kill="bass" aria-pressed="false">🔊 Bass</button>
+                        <button type="button" class="opendj-kill-btn" data-deck="A" data-kill="melodic" aria-pressed="false">🎸 Melodic</button>
+                      </div>
+                      <audio id="opendj-audio-a" crossorigin="anonymous" preload="metadata" src=""></audio>
+                    </div>
+
+                    <!-- CENTER MIXER & CROSSFADER -->
+                    <div class="opendj-center-mixer">
+                      <div class="opendj-center-title">A / B CROSSFADER</div>
+                      <label for="opendj-crossfader" class="visually-hidden">Deck A to Deck B Crossfader</label>
+                      <input type="range" id="opendj-crossfader" min="-1" max="1" step="0.01" value="-1" class="opendj-xfader-input">
+                      <div class="opendj-xfader-labels">
+                        <span>A (100%)</span>
+                        <strong id="val-opendj-xfader">Deck A</strong>
+                        <span>B (100%)</span>
+                      </div>
+                      <div class="pro-field" style="width:100%;">
+                        <label for="opendj-xfader-curve">Crossfade Curve</label>
+                        <select id="opendj-xfader-curve" class="profile-select">
+                          <option value="equal_power" selected>Equal-Power Sine (Smooth)</option>
+                          <option value="linear">Linear Blend</option>
+                          <option value="cut">Fast DJ Scratch Cut</option>
+                        </select>
+                      </div>
+                      <label class="pro-slider-field" for="opendj-master-fx" style="width:100%;">
+                        <span>Beat-Locked Dub Echo <strong id="val-opendj-master-fx">0%</strong></span>
+                        <input type="range" id="opendj-master-fx" min="0" max="0.85" step="0.05" value="0">
+                      </label>
+                      <button type="button" class="stem-global-btn" id="btn-opendj-load-ab" style="width:100%;">🔄 Load Active v1 (A) vs Latest (B)</button>
+                      <div id="opendj-status" class="opendj-status" role="status" aria-live="polite">Load any 2 songs or versions to A/B mix, beat-sync, loop, and crossfade live.</div>
+                    </div>
+
+                    <!-- DECK B -->
+                    <div class="opendj-deck" id="opendj-deck-b" data-deck="B">
+                      <div class="opendj-deck-header">
+                        <span class="opendj-deck-badge deck-b">DECK B</span>
+                        <label for="opendj-select-b" class="visually-hidden">Load Track into Deck B</label>
+                        <select id="opendj-select-b" class="profile-select opendj-track-select"></select>
+                        <span class="opendj-bpm-readout" id="opendj-bpm-b">120.0 BPM</span>
+                      </div>
+                      <canvas id="opendj-wave-b" class="opendj-wave-canvas" width="420" height="56" title="Click to seek Deck B"></canvas>
+                      <div class="opendj-transport-row">
+                        <button type="button" class="stem-global-btn opendj-play-btn" data-deck="B">▶ Play B</button>
+                        <button type="button" class="stem-global-btn opendj-sync-btn" data-deck="B">⚡ Sync B→A</button>
+                        <button type="button" class="stem-global-btn opendj-keylock-btn active" data-deck="B" aria-pressed="true">🔒 Key Lock</button>
+                        <span class="opendj-time" id="opendj-time-b">00:00</span>
+                      </div>
+                      <div class="opendj-slider-row">
+                        <label class="pro-slider-field" for="opendj-tempo-b">
+                          <span>Tempo / Pitch <strong id="val-opendj-tempo-b">0.0%</strong></span>
+                          <input type="range" id="opendj-tempo-b" min="-16" max="16" step="0.2" value="0">
+                        </label>
+                        <label class="pro-slider-field" for="opendj-filter-b">
+                          <span>Color Filter (LPF/HPF) <strong id="val-opendj-filter-b">Flat</strong></span>
+                          <input type="range" id="opendj-filter-b" min="-1" max="1" step="0.02" value="0">
+                        </label>
+                      </div>
+                      <div class="opendj-pads-row">
+                        <span class="opendj-mini-label">Hot Cues:</span>
+                        <button type="button" class="opendj-cue-pad" data-deck="B" data-cue="0">Cue 1</button>
+                        <button type="button" class="opendj-cue-pad" data-deck="B" data-cue="1">Cue 2</button>
+                        <button type="button" class="opendj-cue-pad" data-deck="B" data-cue="2">Cue 3</button>
+                        <button type="button" class="opendj-cue-pad" data-deck="B" data-cue="3">Cue 4</button>
+                        <button type="button" class="opendj-cue-clear" data-deck="B" title="Clear Hot Cues on Deck B">✕</button>
+                      </div>
+                      <div class="opendj-pads-row">
+                        <span class="opendj-mini-label">Beat Loop:</span>
+                        <button type="button" class="opendj-loop-btn active" data-deck="B" data-bars="0">Off</button>
+                        <button type="button" class="opendj-loop-btn" data-deck="B" data-bars="0.5">1/2</button>
+                        <button type="button" class="opendj-loop-btn" data-deck="B" data-bars="1">1</button>
+                        <button type="button" class="opendj-loop-btn" data-deck="B" data-bars="2">2</button>
+                        <button type="button" class="opendj-loop-btn" data-deck="B" data-bars="4">4</button>
+                        <button type="button" class="opendj-loop-btn" data-deck="B" data-bars="8">8</button>
+                      </div>
+                      <div class="opendj-pads-row">
+                        <span class="opendj-mini-label">Stem Kill:</span>
+                        <button type="button" class="opendj-kill-btn" data-deck="B" data-kill="vocals" aria-pressed="false">🎤 Vocals</button>
+                        <button type="button" class="opendj-kill-btn" data-deck="B" data-kill="drums" aria-pressed="false">🥁 Drums</button>
+                        <button type="button" class="opendj-kill-btn" data-deck="B" data-kill="bass" aria-pressed="false">🔊 Bass</button>
+                        <button type="button" class="opendj-kill-btn" data-deck="B" data-kill="melodic" aria-pressed="false">🎸 Melodic</button>
+                      </div>
+                      <audio id="opendj-audio-b" crossorigin="anonymous" preload="metadata" src=""></audio>
                     </div>
                   </div>
                 </div>
@@ -1198,7 +1503,9 @@ One love... One heart... Forever.</pre>
           <!-- Genre Quick Dropdown -->
           <label for="capsule-genre-select" class="visually-hidden">Musical Style</label>
           <select id="capsule-genre-select" class="capsule-genre-dropdown" title="Select Musical Style">
-            <option value="Acoustic Folk &amp; Poem Ballad" selected>Folk / Poem</option>
+            <option value="" selected>✨ Auto (Prompt)</option>
+            <option value="Global Radio Pop Hit">Pop / Synthpop</option>
+            <option value="Acoustic Folk &amp; Poem Ballad">Folk / Poem</option>
             <option value="Roots Reggae">Roots Reggae</option>
             <option value="Afrobeats">Afrobeats</option>
             <option value="Amapiano">Amapiano</option>
@@ -1734,7 +2041,8 @@ One love... One heart... Forever.</pre>
     </form>
   </dialog>
 
-  <!-- Application Script -->
+  <!-- Application Scripts -->
   <script src="app.js"></script>
+  <script src="pro_mixer.js"></script>
 </body>
 </html>

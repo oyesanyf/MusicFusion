@@ -21,7 +21,8 @@ use std::time::Duration;
 use async_trait::async_trait;
 
 use music_core::state::{
-    MusicProductionState, STEM_DRAFT_GROOVE, STEM_YUE_INSTRUMENTALS, STEM_YUE_VOCALS,
+    MusicProductionState, STEM_AMBIENCE_FX, STEM_BASS, STEM_DRAFT_GROOVE, STEM_GUITAR,
+    STEM_KEYS_SYNTHS, STEM_YUE_INSTRUMENTALS, STEM_YUE_VOCALS,
 };
 use music_dsp::groove_synth::UniversalDrumSynthesizer;
 use music_dsp::wav::{AudioBuffer, WavBitDepth};
@@ -209,10 +210,14 @@ impl GrooveAndYueSynthesisNode {
                 "🎹  [SYNTHESIS ENGINE] Track rendered by pure-Rust physical modeling synthesizer (genre: {}, {} BPM in {})",
                 state.genre, state.bpm, state.key_signature
             );
-            let (vocals_path, inst_path) = self.render_pure_rust_dual_stems(state, &stems_dir, &groove_buf)?;
+            let (vocals_path, inst_path, discrete_paths) =
+                self.render_pure_rust_dual_stems(state, &stems_dir, &groove_buf)?;
             state.set_stem(STEM_YUE_VOCALS, vocals_path);
             state.set_stem(STEM_YUE_INSTRUMENTALS, inst_path);
-            log::info!("Node 2: Successfully generated dual stems via pure-Rust DSP harmonic renderer");
+            for (k, p) in discrete_paths {
+                state.set_stem(k, p);
+            }
+            log::info!("Node 2: Successfully generated genre-matched multi-stem buffers via pure-Rust DSP engine");
         }
 
         state.history.push(
@@ -325,54 +330,49 @@ impl GrooveAndYueSynthesisNode {
     }
 
     /// Pure-Rust DSP Multi-Stem Harmonic Renderer.
-    /// Synthesizes `yue_instrumentals.wav` (groove + harmonic chords + bass) and `yue_vocals.wav`.
+    /// Synthesizes genre-matched discrete instrument stems (`bass`, `guitar`, `keys_synths`,
+    /// `ambience_fx`), combined `yue_instrumentals.wav`, and melodic `yue_vocals.wav`.
     fn render_pure_rust_dual_stems(
         &self,
         state: &MusicProductionState,
         stems_dir: &Path,
         groove_buf: &AudioBuffer,
-    ) -> Result<(PathBuf, PathBuf), PipelineError> {
+    ) -> Result<(PathBuf, PathBuf, Vec<(&'static str, PathBuf)>), PipelineError> {
         let sample_rate = groove_buf.sample_rate;
         let frames = groove_buf.frame_count();
         let duration_secs = groove_buf.duration_secs();
         let bpm = state.bpm.clamp(40, 220) as f32;
-        let _beat_duration = 60.0 / bpm;
 
         let key_root_hz = Self::parse_key_signature_root_hz(&state.key_signature);
 
-        // 1. Synthesize Harmonic Instrumental Bed (Chords + Bassline + Bubble Organ + Skank)
+        // 1. Synthesize genre-matched, key-locked discrete instrument stems
+        let genre_stems = music_dsp::genre_instruments::render_genre_instrument_stems(
+            &state.genre,
+            &state.style_prompt,
+            &state.key_signature,
+            key_root_hz,
+            bpm as u32,
+            duration_secs,
+            sample_rate,
+        );
+
         let mut inst_buf = groove_buf.clone();
-
-        // Synthesize Dub Sub-Bass (180 Hz lowpass, 15ms attack, 120ms release)
-        let mut bass_synth = music_dsp::groove_synth::DubSubBass::new(sample_rate);
-        let bass_buf = bass_synth.synthesize(duration_secs, bpm as u32);
-
-        // Synthesize Hammond Organ Bubble (1x-4x drawbars, 6 Hz tremolo LFO, ADSR)
-        let mut organ_synth = music_dsp::groove_synth::HammondOrganBubble::new(sample_rate);
-        let organ_buf = organ_synth.synthesize(duration_secs, bpm as u32, key_root_hz);
-
-        // Synthesize Karplus-Strong offbeat skank chords (beats 2 & 4)
-        let skank_buf = music_dsp::guitar_wah::synthesize_reggae_skank_track(duration_secs, sample_rate, bpm as u32);
-
         for i in 0..frames {
             let l_drum = inst_buf.samples[i * 2];
             let r_drum = inst_buf.samples[i * 2 + 1];
+            let l_bed = if i * 2 < genre_stems.combined_bed.samples.len() {
+                genre_stems.combined_bed.samples[i * 2]
+            } else {
+                0.0
+            };
+            let r_bed = if i * 2 + 1 < genre_stems.combined_bed.samples.len() {
+                genre_stems.combined_bed.samples[i * 2 + 1]
+            } else {
+                l_bed
+            };
 
-            let l_bass = if i * 2 < bass_buf.samples.len() { bass_buf.samples[i * 2] } else { 0.0 };
-            let r_bass = if i * 2 + 1 < bass_buf.samples.len() { bass_buf.samples[i * 2 + 1] } else { l_bass };
-
-            let l_organ = if i * 2 < organ_buf.samples.len() { organ_buf.samples[i * 2] } else { 0.0 };
-            let r_organ = if i * 2 + 1 < organ_buf.samples.len() { organ_buf.samples[i * 2 + 1] } else { l_organ };
-
-            let l_skank = if i * 2 < skank_buf.samples.len() { skank_buf.samples[i * 2] } else { 0.0 };
-            let r_skank = if i * 2 + 1 < skank_buf.samples.len() { skank_buf.samples[i * 2 + 1] } else { l_skank };
-
-            // Authentic dub mix: drums (0.42), dub bass (0.35), bubble organ (0.22), skank (0.20)
-            let mixed_l = (l_drum * 0.42 + l_bass * 0.35 + l_organ * 0.22 + l_skank * 0.20).tanh() * 0.94;
-            let mixed_r = (r_drum * 0.42 + r_bass * 0.35 + r_organ * 0.22 + r_skank * 0.20).tanh() * 0.94;
-
-            inst_buf.samples[i * 2] = mixed_l;
-            inst_buf.samples[i * 2 + 1] = mixed_r;
+            inst_buf.samples[i * 2] = (l_drum * 0.44 + l_bed * 0.62).tanh() * 0.94;
+            inst_buf.samples[i * 2 + 1] = (r_drum * 0.44 + r_bed * 0.62).tanh() * 0.94;
         }
 
         let inst_path = stems_dir.join("yue_instrumentals.wav");
@@ -380,22 +380,54 @@ impl GrooveAndYueSynthesisNode {
             PipelineError::DspError(format!("Failed to write yue_instrumentals.wav: {}", e))
         })?;
 
-        // 2. Synthesize Guide Vocal Stem (yue_vocals.wav) with True Melodic Singing Synthesis
-        let vocal_buf = Self::synthesize_melodic_singing_vocal_stem(
-            state,
-            stems_dir,
-            duration_secs,
-            sample_rate,
-            bpm,
-            key_root_hz,
-        );
+        // Persist discrete isolated instrument stems so the DAW mixer has genuine clean separation
+        let p_bass = stems_dir.join("bass.wav");
+        let p_guitar = stems_dir.join("guitar.wav");
+        let p_keys = stems_dir.join("keys_synths.wav");
+        let p_amb = stems_dir.join("ambience_fx.wav");
+        genre_stems.bass.to_wav_file_with_format(&p_bass, WavBitDepth::Pcm16)
+            .map_err(|e| PipelineError::DspError(format!("Failed to write bass.wav: {}", e)))?;
+        genre_stems.guitar.to_wav_file_with_format(&p_guitar, WavBitDepth::Pcm16)
+            .map_err(|e| PipelineError::DspError(format!("Failed to write guitar.wav: {}", e)))?;
+        genre_stems.keys_synths.to_wav_file_with_format(&p_keys, WavBitDepth::Pcm16)
+            .map_err(|e| PipelineError::DspError(format!("Failed to write keys_synths.wav: {}", e)))?;
+        genre_stems.ambience_fx.to_wav_file_with_format(&p_amb, WavBitDepth::Pcm16)
+            .map_err(|e| PipelineError::DspError(format!("Failed to write ambience_fx.wav: {}", e)))?;
+
+        // 2. Synthesize Guide Vocal Stem (yue_vocals.wav) or silent track when instrumental-only
+        let is_instrumental = state.lyrics.to_ascii_lowercase().contains("pure instrumental")
+            || state
+                .blueprint
+                .as_ref()
+                .is_some_and(|bp| bp.stem_mix.resolve_channel("vocals").mute);
+        let vocal_buf = if is_instrumental {
+            AudioBuffer::new(sample_rate, 2, duration_secs)
+        } else {
+            Self::synthesize_melodic_singing_vocal_stem(
+                state,
+                stems_dir,
+                duration_secs,
+                sample_rate,
+                bpm,
+                key_root_hz,
+            )
+        };
 
         let vocals_path = stems_dir.join("yue_vocals.wav");
         vocal_buf.to_wav_file_with_format(&vocals_path, WavBitDepth::Pcm16).map_err(|e| {
             PipelineError::DspError(format!("Failed to write yue_vocals.wav: {}", e))
         })?;
 
-        Ok((vocals_path, inst_path))
+        Ok((
+            vocals_path,
+            inst_path,
+            vec![
+                (STEM_BASS, p_bass),
+                (STEM_GUITAR, p_guitar),
+                (STEM_KEYS_SYNTHS, p_keys),
+                (STEM_AMBIENCE_FX, p_amb),
+            ],
+        ))
     }
 
     /// Synthesizes a true melodic singing vocal stem (`yue_vocals.wav`)

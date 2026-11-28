@@ -184,6 +184,7 @@ fn test_stem_channel_strip_and_decision_trace_roundtrip() {
             eq_mid_db: 3.0,
             eq_high_db: 4.5,
             reverb_send: 0.28,
+            ..StemChannelStrip::default()
         },
     );
     let sanitized = mix.resolve_channel("vocals");

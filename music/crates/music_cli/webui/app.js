@@ -157,20 +157,74 @@ Log-drum sub-bass rolling, singing our triumphant song!`;
     'guitar',
     'keys_synths',
     'percussion_fills',
-    'ambience_fx'
+    'ambience_fx',
+    'live_recording'
   ];
 
   function createDefaultStemChannelState(stem) {
     return {
       stem: stem,
-      gain_db: 0.0,
+      gain_db: stem === 'live_recording' ? 0.5 : 0.0,
       pan: 0.0,
       mute: false,
       solo: false,
       eq_low_db: 0.0,
+      eq_low_mid_db: (stem === 'vocals' || stem === 'guitar' || stem === 'keys_synths') ? -1.0 : 0.0,
       eq_mid_db: 0.0,
+      eq_presence_db: (stem === 'vocals' || stem === 'live_recording') ? 1.5 : 0.0,
       eq_high_db: 0.0,
-      reverb_send: stem === 'vocals' || stem === 'ambience_fx' ? 0.2 : 0.1
+      hpf_hz: stem === 'vocals' ? 85 : (stem === 'live_recording' ? 80 : (stem === 'drums' || stem === 'bass' ? 24 : 110)),
+      color_fx_amount: 0.0,
+      color_fx_mode: 'filter',
+      comp_threshold_db: -15.0,
+      comp_ratio: (stem === 'vocals' || stem === 'drums' || stem === 'bass' || stem === 'live_recording') ? 3.0 : 1.0,
+      comp_attack_ms: 10.0,
+      comp_release_ms: 130.0,
+      comp_makeup_db: 0.0,
+      delay_send: 0.0,
+      delay_division: '1/4',
+      delay_feedback: 0.32,
+      reverb_send: stem === 'vocals' || stem === 'ambience_fx' ? 0.2 : (stem === 'live_recording' ? 0.16 : 0.1),
+      stereo_width: stem === 'bass' ? 0.65 : (stem === 'backing_harmonies' || stem === 'ambience_fx' ? 1.35 : 1.0),
+      phase_invert: false
+    };
+  }
+
+  function createDefaultVocalSculptState() {
+    return {
+      pitch_shift_semitones: 0.0,
+      formant_shift: 0.0,
+      rasp_intensity: 0.35,
+      de_esser_db: 3.0,
+      presence_boost_db: 2.0,
+      air_shelf_db: 1.2,
+      comp_depth: 0.45,
+      harmony_level: 0.45,
+      harmony_spread: 1.25,
+      sidechain_duck_db: 2.6,
+      archetype_override: 'auto',
+      reverb_room_blend: 0.22
+    };
+  }
+
+  function createDefaultMasterBusState() {
+    return {
+      master_gain_db: 0.0,
+      mud_cut_db: -1.2,
+      harsh_tame_db: -0.8,
+      air_boost_db: 0.6,
+      bus_comp_threshold_db: -12.0,
+      bus_comp_ratio: 2.2,
+      tape_drive: 0.55,
+      stereo_width: 1.15,
+      sub_mono_hz: 110.0,
+      target_lufs: -14.0,
+      mastering_profile: 'auto',
+      mono_sum_check: false,
+      main_zone_gain_db: 0.0,
+      cue_zone_gain_db: 0.0,
+      sub_zone_gain_db: 0.0,
+      crossfader_curve: 'equal_power'
     };
   }
 
@@ -211,7 +265,8 @@ Log-drum sub-bass rolling, singing our triumphant song!`;
         guitar: `${base}/guitar`,
         keys_synths: `${base}/keys_synths`,
         percussion_fills: `${base}/percussion_fills`,
-        ambience_fx: `${base}/ambience_fx`
+        ambience_fx: `${base}/ambience_fx`,
+        live_recording: `${base}/live_recording`
       },
       suggestedIterations: [
         '✨ Bring lead vocals +2.5 dB forward with crisp 10 kHz air',
@@ -248,6 +303,12 @@ Log-drum sub-bass rolling, singing our triumphant song!`;
     songOrder: [],
     isPlayingMaster: false,
     isPlayingStems: false,
+    userExplicitGenre: false,
+    userExplicitBpm: false,
+    userExplicitKey: false,
+    vocalSculpt: createDefaultVocalSculptState(),
+    masterBus: createDefaultMasterBusState(),
+    realWaveformBars: [],
     stemsMuted: {},
     stemsSoloed: {},
     stemsVolume: {},
@@ -519,42 +580,94 @@ Log-drum sub-bass rolling, singing our triumphant song!`;
   }
 
   // ==========================================================================
-  // Waveform Canvas Visualizer
+  // Real PCM OpenDJ 3-Band Stem-Colored Waveform Canvas Visualizer
   // ==========================================================================
-  function initWaveformVisualizer() {
-    if (!DOM.masterWaveformCanvas) return;
-    const canvas = DOM.masterWaveformCanvas;
+  let _renderRealWaveformFn = null;
+
+  function drawColoredWaveformToCanvas(canvas, bars, progressPct) {
+    if (!canvas) return;
     const ctx = canvas.getContext('2d');
     const width = canvas.width;
     const height = canvas.height;
+    ctx.clearRect(0, 0, width, height);
 
-    // Generate pseudo-deterministic 76 BPM audio envelope bars
-    const barCount = 120;
-    const barWidth = width / barCount;
-    const heights = [];
-    let seed = 42;
-    for (let i = 0; i < barCount; i++) {
-      seed = (seed * 9301 + 49297) % 233280;
-      const rnd = seed / 233280;
-      // Shaping roots reggae one drop dynamics
-      const beat = (i % 8 === 2 || i % 8 === 6) ? 0.9 : (i % 4 === 0 ? 0.4 : 0.65);
-      heights.push(Math.max(0.15, Math.min(0.95, rnd * beat)));
+    if (!Array.isArray(bars) || bars.length === 0) {
+      // Clean idle baseline (never fake random audio waves)
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(0, Math.floor(height / 2) - 1, width, 2);
+      return;
     }
+
+    const barCount = bars.length;
+    const barWidth = width / barCount;
+    for (let i = 0; i < barCount; i++) {
+      const b = bars[i];
+      const x = i * barWidth;
+      const peak = Math.max(0.04, Math.min(1.0, Number(b.peak) || 0.04));
+      const h = peak * (height - 8);
+      const y = (height - h) / 2;
+      const isPlayed = (i / barCount) <= progressPct;
+
+      // OpenDJ 3-band spectral color mapping: Low=Cyan-Blue, Mid/Vocals=Emerald, High=Amber
+      const lo = Number(b.low) || 0;
+      const mi = Number(b.mid) || 0;
+      const hi = Number(b.high) || 0;
+      let r = 16, g = 163, bl = 127;
+      if (lo >= mi && lo >= hi) {
+        r = 56; g = 189; bl = 248; // Sub/Bass Cyan-Blue
+      } else if (hi >= mi && hi >= lo) {
+        r = 245; g = 158; bl = 11; // Highs/Hats Amber
+      } else {
+        r = 16; g = 185; bl = 129; // Vocals/Mids Emerald
+      }
+      ctx.fillStyle = isPlayed
+        ? `rgba(${r}, ${g}, ${bl}, 0.98)`
+        : `rgba(${r}, ${g}, ${bl}, 0.34)`;
+      ctx.fillRect(x + 0.5, y, Math.max(1, barWidth - 1.2), h);
+    }
+
+    // Crisp playhead marker
+    if (progressPct > 0 && progressPct < 1) {
+      const px = Math.round(progressPct * width);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(px, 0, 2, height);
+    }
+  }
+
+  async function refreshRealMasterWaveform(songId, versionNum) {
+    if (!songId) return;
+    try {
+      const res = await fetch(`/api/songs/${encodeURIComponent(songId)}/versions/${versionNum || 1}/waveform/final_master?bars=200`);
+      if (!res.ok) return;
+      const wf = await res.json();
+      if (wf && Array.isArray(wf.bars)) {
+        State.realWaveformBars = wf.bars;
+        const pct = (DOM.masterAudio && DOM.masterAudio.duration)
+          ? (DOM.masterAudio.currentTime / DOM.masterAudio.duration)
+          : 0;
+        if (_renderRealWaveformFn) _renderRealWaveformFn(pct);
+        if (typeof wf.phase_correlation === 'number') {
+          const pc = wf.phase_correlation;
+          const phaseText = `${pc >= 0 ? '+' : ''}${pc.toFixed(2)}`;
+          const tp = document.getElementById('telem-phase');
+          if (tp) tp.textContent = phaseText;
+          const vp = document.getElementById('val-phase-corr');
+          if (vp) vp.textContent = phaseText;
+          const needle = document.getElementById('phase-corr-needle');
+          if (needle) needle.style.left = `${Math.round(((pc + 1) * 0.5) * 100)}%`;
+        }
+      }
+    } catch (_) {}
+  }
+
+  function initWaveformVisualizer() {
+    if (!DOM.masterWaveformCanvas) return;
+    const canvas = DOM.masterWaveformCanvas;
 
     function renderWaveform(progressPct) {
-      ctx.clearRect(0, 0, width, height);
-
-      for (let i = 0; i < barCount; i++) {
-        const x = i * barWidth;
-        const h = heights[i] * (height - 8);
-        const y = (height - h) / 2;
-        const isPlayed = (i / barCount) <= progressPct;
-
-        ctx.fillStyle = isPlayed ? '#10a37f' : '#2e2e38';
-        ctx.fillRect(x + 1, y, barWidth - 2, h);
-      }
+      drawColoredWaveformToCanvas(canvas, State.realWaveformBars, progressPct);
     }
-
+    _renderRealWaveformFn = renderWaveform;
     renderWaveform(0);
 
     // Waveform click seeking
@@ -1121,7 +1234,13 @@ Log-drum sub-bass rolling, singing our triumphant song!`;
 
   let dawAudioCtx = null;
   let dawMasterGainNode = null;
+  let dawMasterMudEq = null;
+  let dawMasterHarshEq = null;
+  let dawMasterAirEq = null;
+  let dawMasterComp = null;
   let dawReverbNode = null;
+  let dawDelayNode = null;
+  let dawDelayFeedback = null;
   const dawChannelGraphs = {};
   let dawMeterRaf = null;
 
@@ -1158,13 +1277,44 @@ Log-drum sub-bass rolling, singing our triumphant song!`;
       try {
         dawAudioCtx = new AudioCtx();
         dawMasterGainNode = dawAudioCtx.createGain();
-        dawMasterGainNode.gain.value = dbToLinearGain(
-          DOM.mixerMasterGainSlider ? parseFloat(DOM.mixerMasterGainSlider.value) : 0
-        );
-        dawMasterGainNode.connect(dawAudioCtx.destination);
+        dawMasterMudEq = dawAudioCtx.createBiquadFilter();
+        dawMasterMudEq.type = 'peaking';
+        dawMasterMudEq.frequency.value = 260;
+        dawMasterMudEq.Q.value = 1.15;
+        dawMasterHarshEq = dawAudioCtx.createBiquadFilter();
+        dawMasterHarshEq.type = 'peaking';
+        dawMasterHarshEq.frequency.value = 6500;
+        dawMasterHarshEq.Q.value = 1.8;
+        dawMasterAirEq = dawAudioCtx.createBiquadFilter();
+        dawMasterAirEq.type = 'highshelf';
+        dawMasterAirEq.frequency.value = 12000;
+        dawMasterComp = dawAudioCtx.createDynamicsCompressor();
+        dawMasterComp.threshold.value = -12;
+        dawMasterComp.ratio.value = 2.2;
+        dawMasterComp.attack.value = 0.015;
+        dawMasterComp.release.value = 0.14;
+
+        dawMasterGainNode.connect(dawMasterMudEq);
+        dawMasterMudEq.connect(dawMasterHarshEq);
+        dawMasterHarshEq.connect(dawMasterAirEq);
+        dawMasterAirEq.connect(dawMasterComp);
+        dawMasterComp.connect(dawAudioCtx.destination);
+
         dawReverbNode = dawAudioCtx.createConvolver();
         dawReverbNode.buffer = createDeterministicReverbIR(dawAudioCtx);
         dawReverbNode.connect(dawMasterGainNode);
+
+        dawDelayNode = dawAudioCtx.createDelay(2.5);
+        dawDelayNode.delayTime.value = 0.375;
+        dawDelayFeedback = dawAudioCtx.createGain();
+        dawDelayFeedback.gain.value = 0.34;
+        const delayDamp = dawAudioCtx.createBiquadFilter();
+        delayDamp.type = 'lowpass';
+        delayDamp.frequency.value = 4600;
+        dawDelayNode.connect(delayDamp);
+        delayDamp.connect(dawDelayFeedback);
+        dawDelayFeedback.connect(dawDelayNode);
+        delayDamp.connect(dawMasterGainNode);
       } catch (e) {
         console.warn('WebAudio AudioContext init skipped:', e);
         return null;
@@ -1180,34 +1330,62 @@ Log-drum sub-bass rolling, singing our triumphant song!`;
       if (!stem || !audio || dawChannelGraphs[stem]) return;
       try {
         const source = dawAudioCtx.createMediaElementSource(audio);
+        const hpf = dawAudioCtx.createBiquadFilter();
+        hpf.type = 'highpass';
+        hpf.frequency.value = 20;
         const eqLow = dawAudioCtx.createBiquadFilter();
         eqLow.type = 'lowshelf';
         eqLow.frequency.value = 100;
+        const eqLowMid = dawAudioCtx.createBiquadFilter();
+        eqLowMid.type = 'peaking';
+        eqLowMid.frequency.value = 280;
+        eqLowMid.Q.value = 1.1;
         const eqMid = dawAudioCtx.createBiquadFilter();
         eqMid.type = 'peaking';
         eqMid.frequency.value = 1000;
-        eqMid.Q.value = 1.0;
+        eqMid.Q.value = 0.85;
+        const eqPres = dawAudioCtx.createBiquadFilter();
+        eqPres.type = 'peaking';
+        eqPres.frequency.value = 3500;
+        eqPres.Q.value = 1.2;
         const eqHigh = dawAudioCtx.createBiquadFilter();
         eqHigh.type = 'highshelf';
         eqHigh.frequency.value = 10000;
+        const colorFilter = dawAudioCtx.createBiquadFilter();
+        colorFilter.type = 'allpass';
+        colorFilter.frequency.value = 1000;
+        const compressor = dawAudioCtx.createDynamicsCompressor();
+        compressor.threshold.value = -15;
+        compressor.ratio.value = 1.0;
+        compressor.attack.value = 0.01;
+        compressor.release.value = 0.13;
         const gainNode = dawAudioCtx.createGain();
         const panner = dawAudioCtx.createStereoPanner();
         const reverbSend = dawAudioCtx.createGain();
+        const delaySend = dawAudioCtx.createGain();
         const analyser = dawAudioCtx.createAnalyser();
         analyser.fftSize = 256;
 
-        source.connect(eqLow);
-        eqLow.connect(eqMid);
-        eqMid.connect(eqHigh);
-        eqHigh.connect(gainNode);
+        source.connect(hpf);
+        hpf.connect(eqLow);
+        eqLow.connect(eqLowMid);
+        eqLowMid.connect(eqMid);
+        eqMid.connect(eqPres);
+        eqPres.connect(eqHigh);
+        eqHigh.connect(colorFilter);
+        colorFilter.connect(compressor);
+        compressor.connect(gainNode);
         gainNode.connect(panner);
         panner.connect(analyser);
         analyser.connect(dawMasterGainNode);
         panner.connect(reverbSend);
         reverbSend.connect(dawReverbNode);
+        panner.connect(delaySend);
+        delaySend.connect(dawDelayNode);
 
         dawChannelGraphs[stem] = {
-          source, eqLow, eqMid, eqHigh, gainNode, panner, reverbSend, analyser,
+          source, hpf, eqLow, eqLowMid, eqMid, eqPres, eqHigh, colorFilter,
+          compressor, gainNode, panner, reverbSend, delaySend, analyser,
           vuData: new Uint8Array(analyser.frequencyBinCount)
         };
       } catch (e) {
@@ -1252,12 +1430,27 @@ Log-drum sub-bass rolling, singing our triumphant song!`;
 
   function syncDawNodesFromState() {
     const hasAnySolo = Object.values(State.stemsSoloed).some(v => v === true);
-    if (dawMasterGainNode && dawAudioCtx && DOM.mixerMasterGainSlider) {
-      dawMasterGainNode.gain.setTargetAtTime(
-        dbToLinearGain(parseFloat(DOM.mixerMasterGainSlider.value)),
-        dawAudioCtx.currentTime,
-        0.015
-      );
+    const mb = State.masterBus || createDefaultMasterBusState();
+    const vs = State.vocalSculpt || createDefaultVocalSculptState();
+
+    if (dawMasterGainNode && dawAudioCtx) {
+      const t = dawAudioCtx.currentTime;
+      const mGainDb = (DOM.mixerMasterGainSlider ? parseFloat(DOM.mixerMasterGainSlider.value) : mb.master_gain_db)
+        + (Number(mb.main_zone_gain_db) || 0) * 0.5;
+      dawMasterGainNode.gain.setTargetAtTime(dbToLinearGain(mGainDb), t, 0.015);
+      if (dawMasterMudEq) dawMasterMudEq.gain.setTargetAtTime(Number(mb.mud_cut_db) || 0, t, 0.02);
+      if (dawMasterHarshEq) dawMasterHarshEq.gain.setTargetAtTime(Number(mb.harsh_tame_db) || 0, t, 0.02);
+      if (dawMasterAirEq) dawMasterAirEq.gain.setTargetAtTime(Number(mb.air_boost_db) || 0, t, 0.02);
+      if (dawMasterComp) {
+        dawMasterComp.threshold.setTargetAtTime(Number(mb.bus_comp_threshold_db) || -12, t, 0.02);
+        dawMasterComp.ratio.setTargetAtTime(Math.max(1, Number(mb.bus_comp_ratio) || 2.2), t, 0.02);
+      }
+      if (dawDelayNode) {
+        const song = State.songs[State.activeSongId];
+        const ver = song && song.versions[State.activeVersion];
+        const bpm = (ver && ver.bpm) ? ver.bpm : 110;
+        dawDelayNode.delayTime.setTargetAtTime(Math.min(2.4, (60 / bpm) * 0.75), t, 0.03);
+      }
     }
 
     document.querySelectorAll('.stem-strip').forEach(strip => {
@@ -1267,22 +1460,56 @@ Log-drum sub-bass rolling, singing our triumphant song!`;
       const isSolo = !!State.stemsSoloed[stem] || !!ch.solo;
       const isMute = !!State.stemsMuted[stem] || !!ch.mute;
       const effectiveMute = hasAnySolo ? (!isSolo || isMute) : isMute;
-      const linGain = effectiveMute ? 0 : dbToLinearGain(ch.gain_db);
+      const sign = ch.phase_invert ? -1 : 1;
+      const linGain = effectiveMute ? 0 : dbToLinearGain(ch.gain_db) * sign;
       const audio = strip.querySelector('.stem-audio-element');
       const graph = dawChannelGraphs[stem];
 
       if (graph && dawAudioCtx) {
         const t = dawAudioCtx.currentTime;
         graph.gainNode.gain.setTargetAtTime(linGain, t, 0.015);
-        graph.panner.pan.setTargetAtTime(Math.max(-1, Math.min(1, ch.pan || 0)), t, 0.015);
-        graph.eqLow.gain.setTargetAtTime(ch.eq_low_db || 0, t, 0.02);
-        graph.eqMid.gain.setTargetAtTime(ch.eq_mid_db || 0, t, 0.02);
-        graph.eqHigh.gain.setTargetAtTime(ch.eq_high_db || 0, t, 0.02);
-        graph.reverbSend.gain.setTargetAtTime(ch.reverb_send || 0, t, 0.02);
+        const effPan = mb.mono_sum_check ? 0 : Math.max(-1, Math.min(1, ch.pan || 0));
+        graph.panner.pan.setTargetAtTime(effPan, t, 0.015);
+        graph.hpf.frequency.setTargetAtTime(Math.max(20, Number(ch.hpf_hz) || 20), t, 0.02);
+        graph.eqLow.gain.setTargetAtTime(Number(ch.eq_low_db) || 0, t, 0.02);
+        graph.eqLowMid.gain.setTargetAtTime(Number(ch.eq_low_mid_db) || 0, t, 0.02);
+        graph.eqMid.gain.setTargetAtTime(Number(ch.eq_mid_db) || 0, t, 0.02);
+        const presExtra = stem === 'vocals' ? (Number(vs.presence_boost_db) || 0) * 0.5 : 0;
+        const airExtra = stem === 'vocals' ? ((Number(vs.air_shelf_db) || 0) - (Number(vs.de_esser_db) || 0) * 0.35) : 0;
+        graph.eqPres.gain.setTargetAtTime((Number(ch.eq_presence_db) || 0) + presExtra, t, 0.02);
+        graph.eqHigh.gain.setTargetAtTime((Number(ch.eq_high_db) || 0) + airExtra, t, 0.02);
+
+        // OpenDJ Bipolar Color Filter (live LPF/HPF sweep)
+        const cfx = Number(ch.color_fx_amount) || 0;
+        if (Math.abs(cfx) < 0.02 || (ch.color_fx_mode && ch.color_fx_mode !== 'filter')) {
+          graph.colorFilter.type = 'allpass';
+          graph.colorFilter.frequency.setTargetAtTime(1000, t, 0.02);
+        } else if (cfx < 0) {
+          graph.colorFilter.type = 'lowpass';
+          const fc = 18000 * Math.pow(160 / 18000, Math.abs(cfx));
+          graph.colorFilter.frequency.setTargetAtTime(fc, t, 0.02);
+          graph.colorFilter.Q.setTargetAtTime(1.2 + Math.abs(cfx) * 2.5, t, 0.02);
+        } else {
+          graph.colorFilter.type = 'highpass';
+          const fc = 35 * Math.pow(5500 / 35, cfx);
+          graph.colorFilter.frequency.setTargetAtTime(fc, t, 0.02);
+          graph.colorFilter.Q.setTargetAtTime(1.2 + cfx * 2.5, t, 0.02);
+        }
+
+        const cRatio = Math.max(1, Number(ch.comp_ratio) || 1);
+        graph.compressor.threshold.setTargetAtTime(Number(ch.comp_threshold_db) || -15, t, 0.02);
+        graph.compressor.ratio.setTargetAtTime(cRatio, t, 0.02);
+
+        const revBonus = (stem === 'vocals' || stem === 'live_recording') ? (Number(vs.reverb_room_blend) || 0) * 0.3 : 0;
+        graph.reverbSend.gain.setTargetAtTime(Math.min(1, (Number(ch.reverb_send) || 0) + revBonus), t, 0.02);
+        const dSend = (ch.color_fx_mode === 'dub_echo' && Math.abs(cfx) > 0.02)
+          ? Math.max(Number(ch.delay_send) || 0, Math.abs(cfx) * 0.7)
+          : (Number(ch.delay_send) || 0);
+        graph.delaySend.gain.setTargetAtTime(dSend * 0.65, t, 0.02);
         if (audio) audio.muted = false;
       } else if (audio) {
         audio.muted = effectiveMute;
-        audio.volume = Math.max(0, Math.min(1, linGain));
+        audio.volume = Math.max(0, Math.min(1, Math.abs(linGain)));
       }
 
       strip.style.opacity = effectiveMute ? '0.45' : '1.0';
@@ -1373,15 +1600,39 @@ Log-drum sub-bass rolling, singing our triumphant song!`;
         mute: Boolean(State.stemsMuted[stem] || ch.mute),
         solo: Boolean(State.stemsSoloed[stem] || ch.solo),
         eq_low_db: Number(ch.eq_low_db) || 0,
+        eq_low_mid_db: Number(ch.eq_low_mid_db) || 0,
         eq_mid_db: Number(ch.eq_mid_db) || 0,
+        eq_presence_db: Number(ch.eq_presence_db) || 0,
         eq_high_db: Number(ch.eq_high_db) || 0,
-        reverb_send: Number(ch.reverb_send) || 0
+        hpf_hz: Number(ch.hpf_hz) || 20,
+        color_fx_amount: Number(ch.color_fx_amount) || 0,
+        color_fx_mode: ch.color_fx_mode || 'filter',
+        comp_threshold_db: Number(ch.comp_threshold_db) || -15,
+        comp_ratio: Number(ch.comp_ratio) || 1.0,
+        comp_attack_ms: Number(ch.comp_attack_ms) || 10.0,
+        comp_release_ms: Number(ch.comp_release_ms) || 130.0,
+        comp_makeup_db: Number(ch.comp_makeup_db) || 0.0,
+        delay_send: Number(ch.delay_send) || 0.0,
+        delay_division: ch.delay_division || '1/4',
+        delay_feedback: Number(ch.delay_feedback) || 0.32,
+        reverb_send: Number(ch.reverb_send) || 0,
+        stereo_width: Number(ch.stereo_width) || 1.0,
+        phase_invert: Boolean(ch.phase_invert)
       };
     });
+    const mb = Object.assign(createDefaultMasterBusState(), State.masterBus || {});
+    if (DOM.mixerMasterGainSlider) mb.master_gain_db = parseFloat(DOM.mixerMasterGainSlider.value);
+    if (DOM.mixerWarmthSlider) mb.tape_drive = parseFloat(DOM.mixerWarmthSlider.value);
+    if (DOM.masteringProfileSelect) mb.mastering_profile = DOM.masteringProfileSelect.value || 'auto';
+    const vs = Object.assign(createDefaultVocalSculptState(), State.vocalSculpt || {});
     return {
       channels,
-      master_gain_db: DOM.mixerMasterGainSlider ? parseFloat(DOM.mixerMasterGainSlider.value) : 0,
-      analog_tape_warmth: DOM.mixerWarmthSlider ? parseFloat(DOM.mixerWarmthSlider.value) : 0.35
+      vocal_sculpt: vs,
+      master_bus: mb,
+      master_gain_db: mb.master_gain_db,
+      analog_tape_warmth: mb.tape_drive,
+      stereo_width: mb.stereo_width,
+      target_lufs: mb.target_lufs
     };
   }
 
@@ -1469,21 +1720,27 @@ Log-drum sub-bass rolling, singing our triumphant song!`;
     }
 
     if (DOM.btnPlayAllStems) {
-      DOM.btnPlayAllStems.addEventListener('click', function () {
+      DOM.btnPlayAllStems.addEventListener('click', async function () {
         if (!State.activeSongId) {
-          DOM.deckStatusMsg.textContent = 'Create or select a song first to play its 8 isolated stems.';
+          DOM.deckStatusMsg.textContent = 'Create or select a song first to play its isolated stems.';
           return;
+        }
+        // Pause master deck cleanly so live multi-stem mix never doubles up with master WAV
+        if (DOM.masterAudio && !DOM.masterAudio.paused) {
+          DOM.masterAudio.pause();
         }
         ensureDawAudioGraph();
         syncDawNodesFromState();
-        const audios = document.querySelectorAll('.stem-audio-element');
+        const startPos = (DOM.masterAudio && isFinite(DOM.masterAudio.currentTime)) ? DOM.masterAudio.currentTime : 0;
+        const audios = Array.from(document.querySelectorAll('.stem-audio-element'))
+          .filter(a => a.getAttribute('src') && a.getAttribute('src').length > 0);
         audios.forEach(aud => {
-          if (!aud.getAttribute('src')) return;
-          aud.currentTime = (DOM.masterAudio && DOM.masterAudio.currentTime) || 0;
-          aud.play().catch(() => {});
+          try { aud.currentTime = startPos; } catch (_) {}
         });
+        await Promise.allSettled(audios.map(aud => aud.play()));
+        State.isPlayingStems = true;
         startDawMeterLoop();
-        DOM.deckStatusMsg.textContent = 'Playing all 8 canonical stems through WebAudio DSP mixer.';
+        DOM.deckStatusMsg.textContent = 'Playing all synchronized stems through live 9-ch WebAudio Pro DSP console.';
       });
     }
 
@@ -1617,8 +1874,12 @@ Log-drum sub-bass rolling, singing our triumphant song!`;
           song_id: State.activeSongId,
           from_version: State.activeVersion || 1,
           channels: mixPayload.channels,
+          vocal_sculpt: mixPayload.vocal_sculpt,
+          master_bus: mixPayload.master_bus,
           master_gain_db: mixPayload.master_gain_db,
-          analog_tape_warmth: mixPayload.analog_tape_warmth
+          analog_tape_warmth: mixPayload.analog_tape_warmth,
+          stereo_width: mixPayload.stereo_width,
+          target_lufs: mixPayload.target_lufs
         })
       });
       const data = await res.json();
@@ -1677,23 +1938,34 @@ Log-drum sub-bass rolling, singing our triumphant song!`;
         intensity: 0.85
       })
     })
-    .then(r => r.json())
-    .then(data => {
+    .then(async r => {
+      const data = await r.json().catch(() => ({}));
+      if (!r.ok || data.error) throw new Error(data.error || `HTTP ${r.status}`);
       btnEl.textContent = '✓ Done';
-      DOM.deckStatusMsg.textContent = `Stem '${stem}' regenerated successfully!`;
+      DOM.deckStatusMsg.textContent = `Stem '${stem}' regenerated cleanly (v${data.version || State.activeVersion})!`;
+      if (data.version && State.songs[State.activeSongId]) {
+        const prev = State.songs[State.activeSongId].versions[State.activeVersion] || {};
+        State.songs[State.activeSongId].versions[data.version] = buildSongVersionRecord(
+          State.activeSongId, data.version, prev.title || State.activeSongId,
+          prev.bpm || 100, prev.key || 'C Major', prev.prompt || '',
+          prev.telemetry ? prev.telemetry.judgeScore : 9.4, prev.lyrics || '',
+          (data.state && data.state.blueprint && data.state.blueprint.stem_mix) || prev.stemMix
+        );
+        renderSidebarSongsList();
+        switchVersion(data.version, false);
+      }
       setTimeout(() => {
         btnEl.textContent = originalText;
         btnEl.disabled = false;
       }, 1500);
     })
     .catch(err => {
-      // Mock success for zero-empty-state resilience
-      btnEl.textContent = '✓ Done';
-      DOM.deckStatusMsg.textContent = `Stem '${stem}' regenerated (simulated offline mode).`;
+      btnEl.textContent = '⚠ Error';
+      DOM.deckStatusMsg.textContent = `Stem '${stem}' regeneration failed: ${err && err.message ? err.message : err}`;
       setTimeout(() => {
         btnEl.textContent = originalText;
         btnEl.disabled = false;
-      }, 1500);
+      }, 2200);
     });
   }
 
@@ -1710,28 +1982,30 @@ Log-drum sub-bass rolling, singing our triumphant song!`;
         profile: profile
       })
     })
-    .then(r => r.json())
-    .then(data => {
+    .then(async r => {
+      const data = await r.json().catch(() => ({}));
+      if (!r.ok || data.error) throw new Error(data.error || `HTTP ${r.status}`);
       DOM.btnRemasterTrack.textContent = '✓ Mastered';
-      DOM.deckStatusMsg.textContent = `Mastered with profile '${profile}'!`;
+      DOM.deckStatusMsg.textContent = `Mastered with profile '${profile}' (Peak ${data.telemetry ? data.telemetry.peak_dbfs.toFixed(1) : '-0.3'} dBFS)!`;
       const ver = State.songs[State.activeSongId]?.versions[State.activeVersion];
       if (ver && ver.audioUrls && ver.audioUrls.master) {
         const baseMaster = ver.audioUrls.master.split('?')[0];
         DOM.masterAudio.src = `${baseMaster}?t=${Date.now()}`;
         DOM.masterAudio.load();
       }
+      refreshRealMasterWaveform(State.activeSongId, State.activeVersion);
       setTimeout(() => {
         DOM.btnRemasterTrack.textContent = '🎚️ Re-Master Track';
         DOM.btnRemasterTrack.disabled = false;
       }, 1800);
     })
-    .catch(() => {
-      DOM.btnRemasterTrack.textContent = '✓ Mastered';
-      DOM.deckStatusMsg.textContent = `Mastered with profile '${profile}' (simulated).`;
+    .catch(err => {
+      DOM.btnRemasterTrack.textContent = '⚠ Error';
+      DOM.deckStatusMsg.textContent = `Mastering failed: ${err && err.message ? err.message : err}`;
       setTimeout(() => {
         DOM.btnRemasterTrack.textContent = '🎚️ Re-Master Track';
         DOM.btnRemasterTrack.disabled = false;
-      }, 1800);
+      }, 2200);
     });
   }
 
@@ -1966,7 +2240,8 @@ Log-drum sub-bass rolling, singing our triumphant song!`;
       guitar: 'guitar',
       keys_synths: 'keys_synths',
       percussion_fills: 'percussion_fills',
-      ambience_fx: 'ambience_fx'
+      ambience_fx: 'ambience_fx',
+      live_recording: 'live_recording'
     };
     document.querySelectorAll('.stem-strip').forEach(strip => {
       const stemName = strip.dataset.stem;
@@ -1980,6 +2255,10 @@ Log-drum sub-bass rolling, singing our triumphant song!`;
     });
     if (ver.stemMix) {
       applyStemMixSpecToMixer(ver.stemMix);
+    }
+    refreshRealMasterWaveform(State.activeSongId, targetVer);
+    if (window.MusicFusionProMixer && typeof window.MusicFusionProMixer.onVersionChanged === 'function') {
+      window.MusicFusionProMixer.onVersionChanged(State.activeSongId, targetVer, ver);
     }
     if (Array.isArray(ver.decisionTraces) && ver.decisionTraces.length > 0) {
       renderDecisionAuditList(ver.decisionTraces);
@@ -3302,13 +3581,16 @@ Grace and love shining forevermore!`
     }
 
     const payload = {
-      genre: genre,
+      genre: genre || undefined,
+      explicit_genre: Boolean(genre && genre.trim().length > 0),
       style_prompt: promptText,
       lyrics: lyrics || undefined,
       lyrics_mode: effectiveLyricsMode,
       lyrics_topic: topicVal || undefined,
-      bpm: bpm,
-      key_signature: key,
+      bpm: State.userExplicitBpm ? bpm : undefined,
+      explicit_bpm: Boolean(State.userExplicitBpm),
+      key_signature: State.userExplicitKey ? key : undefined,
+      explicit_key: Boolean(State.userExplicitKey),
       engine_mode: DOM.selectEngineMode ? DOM.selectEngineMode.value : 'auto',
       hf_model: selectedModel,
       commercial_only: Boolean(State.commercialOnly),
@@ -3373,7 +3655,9 @@ Grace and love shining forevermore!`
         promptText,
         9.8,
         resolvedLyrics,
-        (data.state && data.state.stem_mix) || undefined
+        (data.state && data.state.blueprint && data.state.blueprint.stem_mix)
+          || (data.state && data.state.stem_mix)
+          || undefined
       );
       verRec.decisionTraces = traces;
       State.songs[newId] = {
@@ -5318,6 +5602,35 @@ Grace and love shining forevermore!`
     setupTTSControls();
     setupThemeToggle();
     fetchStoredSongsCatalog();
+
+    // Expose clean Studio API bridge for modular Pro Mixer & OpenDJ Dual-Deck controller
+    window.MusicFusionStudio = {
+      State,
+      DOM,
+      CANONICAL_MIXER_STEMS,
+      createDefaultStemChannelState,
+      createDefaultVocalSculptState,
+      createDefaultMasterBusState,
+      syncDawNodesFromState,
+      applyChannelStateToStripDom,
+      applyStemMixSpecToMixer,
+      collectCurrentStemMixPayload,
+      ensureDawAudioGraph,
+      switchVersion,
+      buildSongVersionRecord,
+      renderSidebarSongsList,
+      announcePoliteStatus,
+      refreshRealMasterWaveform,
+      drawColoredWaveformToCanvas
+    };
+
+    // Track explicit manual BPM / Key edits so untouched defaults let natural language prompt win
+    if (DOM.sliderBpm) {
+      DOM.sliderBpm.addEventListener('change', () => { State.userExplicitBpm = true; });
+    }
+    if (DOM.selectKey) {
+      DOM.selectKey.addEventListener('change', () => { State.userExplicitKey = true; });
+    }
 
     // Wire Ask Co-Pilot button
     DOM.btnAskCopilot.addEventListener('click', askIterationCopilot);

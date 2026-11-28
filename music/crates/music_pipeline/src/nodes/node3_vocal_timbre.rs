@@ -111,10 +111,17 @@ impl VocalTimbreFusionNode {
         };
 
         // 2. If neural model already synthesized vocals cleanly, preserve them untouched
+        //    unless user explicitly dialed vocal sculpting parameters (pitch/formant/de-esser).
         if state.rendered_by_neural && state.get_stem(STEM_YUE_VOCALS).is_some() {
             let mut neural_buf = AudioBuffer::from_wav_file(&source_vocal_path).map_err(|e| {
                 PipelineError::DspError(format!("Failed to load neural vocal stem {:?}: {}", source_vocal_path, e))
             })?;
+            if let Some(ref bp) = state.blueprint {
+                let vs = bp.stem_mix.vocal_sculpt.sanitized();
+                if vs.pitch_shift_semitones.abs() > 0.05 || vs.formant_shift.abs() > 0.03 {
+                    neural_buf = music_dsp::mixer_dsp::process_vocal_sculpt(&neural_buf, &vs);
+                }
+            }
             neural_buf.clamp(-0.96, 0.96);
             neural_buf.to_wav_file_with_format(&output_vocal_path, WavBitDepth::Pcm16).map_err(|e| {
                 PipelineError::DspError(format!("Failed to write preserved neural vocal stem: {}", e))
@@ -244,6 +251,20 @@ impl VocalTimbreFusionNode {
             PipelineError::DspError(format!("Failed to load source vocal WAV {:?}: {}", source_vocal_path, e))
         })?;
 
+        // If instrumental-only track, emit clean silent vocal stem instead of fabricating lyrics
+        let is_instrumental = state.lyrics.to_ascii_lowercase().contains("pure instrumental")
+            || state
+                .blueprint
+                .as_ref()
+                .is_some_and(|bp| bp.stem_mix.resolve_channel("vocals").mute);
+        if is_instrumental {
+            let silent = AudioBuffer::new(input_buf.sample_rate.max(48_000), 2, input_buf.duration_secs().max(2.0));
+            silent.to_wav_file_with_format(output_vocal_path, WavBitDepth::Pcm16).map_err(|e| {
+                PipelineError::DspError(format!("Failed to write silent instrumental vocal stem: {}", e))
+            })?;
+            return Ok(());
+        }
+
         // If guide vocal is silent or missing samples, synthesize melodic singing
         let max_input_peak = input_buf.samples.iter().fold(0.0f32, |acc, &s| acc.max(s.abs()));
         if max_input_peak < 0.005 {
@@ -256,22 +277,30 @@ impl VocalTimbreFusionNode {
             input_buf = synth.synthesize_melodic_vocal_track(dur, state.bpm as f32, root_hz, lyrics);
         }
 
-        // 2. Select universal vocal archetype based on genre and blueprint
-        let archetype = Self::select_vocal_archetype(&state.genre, state);
+        // 2. Select universal vocal archetype based on explicit VocalSculptConfig override or genre
+        let vocal_sculpt = state
+            .blueprint
+            .as_ref()
+            .map(|b| b.stem_mix.vocal_sculpt.sanitized())
+            .unwrap_or_default();
+        let archetype = music_dsp::mixer_dsp::parse_vocal_archetype_override(
+            vocal_sculpt.archetype_override.as_deref(),
+        )
+        .unwrap_or_else(|| Self::select_vocal_archetype(&state.genre, state));
         let params = archetype.formant_parameters();
 
         // 3. Determine rasp amount
         let rasp = if let Some(custom) = self.default_rasp_override {
             custom
         } else if let Some(ref bp) = state.blueprint {
-            bp.stem_mix.vocal_rasp_intensity
+            bp.stem_mix.vocal_sculpt.rasp_intensity.max(bp.stem_mix.vocal_rasp_intensity * 0.5)
         } else {
             params.default_rasp
         };
 
-        // 4. Apply gentle studio vocal warmth and subtle rasp (max 0.12) so articulated English words stay 100% natural
-        let effective_rasp = (rasp * 0.15).clamp(0.02, 0.12);
-        let formant_and_rasp_buf = apply_vocal_timbre(&input_buf, effective_rasp, 0.0);
+        // 4. Apply gentle studio vocal warmth and subtle rasp (max 0.14) so articulated English words stay 100% natural
+        let effective_rasp = (rasp * 0.16).clamp(0.02, 0.14);
+        let formant_and_rasp_buf = apply_vocal_timbre(&input_buf, effective_rasp, vocal_sculpt.pitch_shift_semitones);
 
         // 5. Apply Pitch-Lock Vocoder & transient phase alignment (<= 5 ms alignment error)
         let key_root_hz = crate::nodes::node2_groove_yue::GrooveAndYueSynthesisNode::parse_key_signature_root_hz(
@@ -291,6 +320,11 @@ impl VocalTimbreFusionNode {
                 let wet = pitch_locked.samples[idx];
                 final_buf.samples[idx] = (dry * 0.90 + wet * 0.10).clamp(-0.96, 0.96);
             }
+        }
+
+        // 5c. Apply user vocal sculpting controls (pitch shift, formant shift, de-esser) when dialed
+        if vocal_sculpt.pitch_shift_semitones.abs() > 0.05 || vocal_sculpt.formant_shift.abs() > 0.03 {
+            final_buf = music_dsp::mixer_dsp::process_vocal_sculpt(&final_buf, &vocal_sculpt);
         }
 
         // Normalize vocal stem to 0.90 peak so vocals are always loud, upfront, and unmistakable

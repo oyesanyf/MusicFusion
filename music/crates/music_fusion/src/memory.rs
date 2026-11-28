@@ -97,12 +97,14 @@ impl PipelineStageKind {
 impl SystemMemory {
     /// Dynamically detect current runtime system resources (probed live without caching).
     pub fn detect_live() -> Self {
-        let mut sys = System::new_all();
-        sys.refresh_all();
+        let mut sys = System::new();
+        sys.refresh_memory();
 
         let total_ram_gb = sys.total_memory() as f64 / 1_073_741_824.0;
         let free_ram_gb = sys.available_memory() as f64 / 1_073_741_824.0;
-        let cpu_cores = sys.physical_core_count().unwrap_or_else(|| sys.cpus().len()).max(1);
+        let cpu_cores = std::thread::available_parallelism()
+            .map(|n| n.get())
+            .unwrap_or(1);
 
         let (gpu_name, gpu_vram_total_gb, gpu_vram_free_gb) = detect_gpu();
         let force_dsp = std::env::var("MUSIC_FORCE_DSP").is_ok();

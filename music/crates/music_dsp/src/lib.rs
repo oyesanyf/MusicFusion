@@ -7,9 +7,11 @@
 pub mod acoustic_analyzer;
 pub mod crossfader;
 pub mod error;
+pub mod genre_instruments;
 pub mod groove_synth;
 pub mod guitar_wah;
 pub mod melodic_singing;
+pub mod mixer_dsp;
 pub mod reference_rl_synth;
 pub mod rvq;
 pub mod tape_mastering;
@@ -20,6 +22,17 @@ pub mod wav;
 // Re-exports
 pub use acoustic_analyzer::{AcousticAnalyzer, ANTI_MONOPOLY_CEILING, REFERENCE_CAP_LIMIT};
 pub use error::DspError;
+pub use genre_instruments::{
+    classify_genre_family, render_genre_instrument_stems, GenreInstrumentStems, GenreSynthFamily,
+};
+pub use mixer_dsp::{
+    analyze_and_autofix_mix, apply_beat_locked_delay, apply_color_fx, apply_shared_studio_reverb,
+    calculate_stereo_phase_correlation, extract_colored_waveform, parse_vocal_archetype_override,
+    pitch_shift_preserve_duration, process_channel_strip_full, process_master_bus,
+    process_vocal_sculpt, resolve_mastering_profile, separate_baked_stereo_to_stems, AutoMixReport,
+    ChannelCompressor, ColoredWaveformBar, ColoredWaveformData, MixSpectralDiagnostics, SrBiquad,
+    VocalDeEsser,
+};
 pub use melodic_singing::{
     MelodicSingingSynthesizer, StudioVocalReverb, MAJOR_PENTATONIC_RATIOS,
 };

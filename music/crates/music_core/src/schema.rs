@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use serde::{Deserialize, Serialize};
 
-/// Canonical 8 mixer channel IDs used by the interactive WebAudio & 48 kHz DSP console.
+/// Canonical 8 AI mixer channel IDs used by the interactive WebAudio & 48 kHz DSP console.
 pub const CANONICAL_MIXER_STEMS: [&str; 8] = [
     "vocals",
     "backing_harmonies",
@@ -11,6 +11,19 @@ pub const CANONICAL_MIXER_STEMS: [&str; 8] = [
     "keys_synths",
     "percussion_fills",
     "ambience_fx",
+];
+
+/// Full 9-channel studio console roster including Channel 9 Live Human Mic / Overdub Stem.
+pub const ALL_MIXER_STEMS: [&str; 9] = [
+    "vocals",
+    "backing_harmonies",
+    "drums",
+    "bass",
+    "guitar",
+    "keys_synths",
+    "percussion_fills",
+    "ambience_fx",
+    "live_recording",
 ];
 
 /// Calibrated output record from a local Nimble typed decision gate (`sum(probabilities) == 1.0`).
@@ -29,7 +42,7 @@ pub struct TypedDecisionTrace {
     pub license_tier: String,
 }
 
-/// Full DAW channel strip configuration for a single audio stem.
+/// Full DAW + OpenDJ studio channel strip configuration for a single audio stem.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct StemChannelStrip {
     /// Gain fader in dB (-24.0 to +6.0 dB, default 0.0)
@@ -47,19 +60,100 @@ pub struct StemChannelStrip {
     /// 100 Hz Low-Shelf EQ gain (-12.0 to +12.0 dB)
     #[serde(default)]
     pub eq_low_db: f32,
+    /// 280 Hz Low-Mid Mud Carve Peaking EQ gain (-12.0 to +12.0 dB)
+    #[serde(default)]
+    pub eq_low_mid_db: f32,
     /// 1.0 kHz Peaking Mid EQ gain (-12.0 to +12.0 dB)
     #[serde(default)]
     pub eq_mid_db: f32,
-    /// 10.0 kHz High-Shelf EQ gain (-12.0 to +12.0 dB)
+    /// 3.5 kHz Presence / De-Harsh Peaking EQ gain (-12.0 to +12.0 dB)
+    #[serde(default)]
+    pub eq_presence_db: f32,
+    /// 10.0 kHz High-Shelf / Air EQ gain (-12.0 to +12.0 dB)
     #[serde(default)]
     pub eq_high_db: f32,
+    /// High-pass rumble filter cutoff frequency in Hz (20.0 = bypass .. 500.0 Hz)
+    #[serde(default = "default_hpf_hz")]
+    pub hpf_hz: f32,
+    /// OpenDJ-inspired bipolar Color FX knob (-1.0 LPF sweep .. 0.0 neutral .. +1.0 HPF/FX)
+    #[serde(default)]
+    pub color_fx_amount: f32,
+    /// Color FX algorithm: "filter", "dub_echo", "space", "crush", "noise_sweep"
+    #[serde(default = "default_color_fx_mode")]
+    pub color_fx_mode: String,
+    /// Per-channel dynamics compressor threshold in dBFS (-40.0 to 0.0)
+    #[serde(default = "default_comp_threshold_db")]
+    pub comp_threshold_db: f32,
+    /// Per-channel dynamics compressor ratio (1.0 = bypass .. 20.0)
+    #[serde(default = "default_comp_ratio")]
+    pub comp_ratio: f32,
+    /// Compressor attack time in ms (1.0 to 100.0)
+    #[serde(default = "default_comp_attack_ms")]
+    pub comp_attack_ms: f32,
+    /// Compressor release time in ms (20.0 to 800.0)
+    #[serde(default = "default_comp_release_ms")]
+    pub comp_release_ms: f32,
+    /// Compressor makeup gain in dB (-6.0 to +18.0)
+    #[serde(default)]
+    pub comp_makeup_db: f32,
+    /// Beat-locked stereo delay send amount (0.0 to 1.0)
+    #[serde(default)]
+    pub delay_send: f32,
+    /// Rhythmic delay division synced to song BPM ("1/8", "1/4", "3/8", "1/2", "1/1")
+    #[serde(default = "default_delay_division")]
+    pub delay_division: String,
+    /// Stereo delay feedback (0.0 to 0.85)
+    #[serde(default = "default_delay_feedback")]
+    pub delay_feedback: f32,
     /// Wet plate/studio reverb send amount (0.0 to 1.0)
     #[serde(default = "default_reverb_send")]
     pub reverb_send: f32,
+    /// Per-channel Mid/Side stereo width (0.0 mono .. 1.0 natural .. 2.0 extra wide)
+    #[serde(default = "default_channel_stereo_width")]
+    pub stereo_width: f32,
+    /// 180-degree polarity/phase invert switch to eliminate phase cancellation
+    #[serde(default)]
+    pub phase_invert: bool,
 }
 
 fn default_reverb_send() -> f32 {
     0.12
+}
+
+fn default_hpf_hz() -> f32 {
+    20.0
+}
+
+fn default_color_fx_mode() -> String {
+    "filter".to_string()
+}
+
+fn default_comp_threshold_db() -> f32 {
+    -14.0
+}
+
+fn default_comp_ratio() -> f32 {
+    1.0
+}
+
+fn default_comp_attack_ms() -> f32 {
+    12.0
+}
+
+fn default_comp_release_ms() -> f32 {
+    140.0
+}
+
+fn default_delay_division() -> String {
+    "1/4".to_string()
+}
+
+fn default_delay_feedback() -> f32 {
+    0.32
+}
+
+fn default_channel_stereo_width() -> f32 {
+    1.0
 }
 
 impl Default for StemChannelStrip {
@@ -70,9 +164,24 @@ impl Default for StemChannelStrip {
             mute: false,
             solo: false,
             eq_low_db: 0.0,
+            eq_low_mid_db: 0.0,
             eq_mid_db: 0.0,
+            eq_presence_db: 0.0,
             eq_high_db: 0.0,
-            reverb_send: 0.12,
+            hpf_hz: default_hpf_hz(),
+            color_fx_amount: 0.0,
+            color_fx_mode: default_color_fx_mode(),
+            comp_threshold_db: default_comp_threshold_db(),
+            comp_ratio: default_comp_ratio(),
+            comp_attack_ms: default_comp_attack_ms(),
+            comp_release_ms: default_comp_release_ms(),
+            comp_makeup_db: 0.0,
+            delay_send: 0.0,
+            delay_division: default_delay_division(),
+            delay_feedback: default_delay_feedback(),
+            reverb_send: default_reverb_send(),
+            stereo_width: default_channel_stereo_width(),
+            phase_invert: false,
         }
     }
 }
@@ -87,15 +196,59 @@ impl StemChannelStrip {
                 fallback
             }
         };
+        let mode = match self.color_fx_mode.to_ascii_lowercase().trim() {
+            "dub_echo" | "echo" => "dub_echo",
+            "space" | "reverb" => "space",
+            "crush" | "tape_crush" | "lofi" => "crush",
+            "noise_sweep" | "noise" => "noise_sweep",
+            _ => "filter",
+        };
+        let div = match self.delay_division.trim() {
+            "1/8" | "1/4" | "3/8" | "1/2" | "1/1" => self.delay_division.trim(),
+            _ => "1/4",
+        };
         Self {
             gain_db: clamp_finite(self.gain_db, -24.0, 6.0, 0.0),
             pan: clamp_finite(self.pan, -1.0, 1.0, 0.0),
             mute: self.mute,
             solo: self.solo,
             eq_low_db: clamp_finite(self.eq_low_db, -12.0, 12.0, 0.0),
+            eq_low_mid_db: clamp_finite(self.eq_low_mid_db, -12.0, 12.0, 0.0),
             eq_mid_db: clamp_finite(self.eq_mid_db, -12.0, 12.0, 0.0),
+            eq_presence_db: clamp_finite(self.eq_presence_db, -12.0, 12.0, 0.0),
             eq_high_db: clamp_finite(self.eq_high_db, -12.0, 12.0, 0.0),
+            hpf_hz: clamp_finite(self.hpf_hz, 20.0, 500.0, 20.0),
+            color_fx_amount: clamp_finite(self.color_fx_amount, -1.0, 1.0, 0.0),
+            color_fx_mode: mode.to_string(),
+            comp_threshold_db: clamp_finite(self.comp_threshold_db, -40.0, 0.0, -14.0),
+            comp_ratio: clamp_finite(self.comp_ratio, 1.0, 20.0, 1.0),
+            comp_attack_ms: clamp_finite(self.comp_attack_ms, 1.0, 100.0, 12.0),
+            comp_release_ms: clamp_finite(self.comp_release_ms, 20.0, 800.0, 140.0),
+            comp_makeup_db: clamp_finite(self.comp_makeup_db, -6.0, 18.0, 0.0),
+            delay_send: clamp_finite(self.delay_send, 0.0, 1.0, 0.0),
+            delay_division: div.to_string(),
+            delay_feedback: clamp_finite(self.delay_feedback, 0.0, 0.85, 0.32),
             reverb_send: clamp_finite(self.reverb_send, 0.0, 1.0, 0.12),
+            stereo_width: clamp_finite(self.stereo_width, 0.0, 2.0, 1.0),
+            phase_invert: self.phase_invert,
+        }
+    }
+
+    /// Studio defaults for Channel 9 Live Human Mic / Overdub Recording.
+    pub fn default_live_recording_channel() -> Self {
+        Self {
+            gain_db: 0.5,
+            pan: 0.0,
+            hpf_hz: 80.0,
+            eq_low_mid_db: -1.0,
+            eq_presence_db: 1.5,
+            comp_threshold_db: -16.0,
+            comp_ratio: 3.0,
+            comp_attack_ms: 8.0,
+            comp_release_ms: 120.0,
+            comp_makeup_db: 1.5,
+            reverb_send: 0.16,
+            ..Default::default()
         }
     }
 
@@ -107,6 +260,14 @@ impl StemChannelStrip {
             StemChannelStrip {
                 gain_db: 1.5,
                 pan: 0.0,
+                hpf_hz: 85.0,
+                eq_low_mid_db: -1.2,
+                eq_presence_db: 1.8,
+                comp_threshold_db: -16.0,
+                comp_ratio: 1.0,
+                comp_attack_ms: 8.0,
+                comp_release_ms: 120.0,
+                comp_makeup_db: 0.0,
                 reverb_send: 0.18,
                 ..Default::default()
             },
@@ -116,6 +277,11 @@ impl StemChannelStrip {
             StemChannelStrip {
                 gain_db: -1.0,
                 pan: 0.0,
+                hpf_hz: 120.0,
+                eq_low_mid_db: -1.5,
+                comp_threshold_db: -18.0,
+                comp_ratio: 1.0,
+                stereo_width: 1.35,
                 reverb_send: 0.25,
                 ..Default::default()
             },
@@ -125,6 +291,12 @@ impl StemChannelStrip {
             StemChannelStrip {
                 gain_db: 0.5,
                 pan: 0.0,
+                hpf_hz: 20.0,
+                comp_threshold_db: -14.0,
+                comp_ratio: 1.0,
+                comp_attack_ms: 14.0,
+                comp_release_ms: 100.0,
+                comp_makeup_db: 0.0,
                 reverb_send: 0.10,
                 ..Default::default()
             },
@@ -134,6 +306,13 @@ impl StemChannelStrip {
             StemChannelStrip {
                 gain_db: 1.8,
                 pan: 0.0,
+                hpf_hz: 20.0,
+                comp_threshold_db: -15.0,
+                comp_ratio: 1.0,
+                comp_attack_ms: 10.0,
+                comp_release_ms: 130.0,
+                comp_makeup_db: 0.0,
+                stereo_width: 1.0,
                 reverb_send: 0.02,
                 ..Default::default()
             },
@@ -143,6 +322,10 @@ impl StemChannelStrip {
             StemChannelStrip {
                 gain_db: 1.2,
                 pan: -0.22,
+                hpf_hz: 110.0,
+                eq_low_mid_db: -1.0,
+                comp_threshold_db: -16.0,
+                comp_ratio: 1.0,
                 reverb_send: 0.16,
                 ..Default::default()
             },
@@ -152,6 +335,9 @@ impl StemChannelStrip {
             StemChannelStrip {
                 gain_db: -1.5,
                 pan: 0.24,
+                hpf_hz: 110.0,
+                eq_low_mid_db: -1.5,
+                stereo_width: 1.15,
                 reverb_send: 0.20,
                 ..Default::default()
             },
@@ -161,6 +347,7 @@ impl StemChannelStrip {
             StemChannelStrip {
                 gain_db: 0.0,
                 pan: 0.30,
+                hpf_hz: 160.0,
                 reverb_send: 0.14,
                 ..Default::default()
             },
@@ -170,11 +357,226 @@ impl StemChannelStrip {
             StemChannelStrip {
                 gain_db: -3.0,
                 pan: -0.25,
+                hpf_hz: 180.0,
+                stereo_width: 1.40,
                 reverb_send: 0.30,
                 ..Default::default()
             },
         );
         map
+    }
+}
+
+/// Dedicated studio Vocal Sculpting Console configuration.
+/// Gives the user fine-grained control over every aspect of AI & live vocals.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct VocalSculptConfig {
+    /// Time-preserving vocal pitch shift in semitones (-12.0 to +12.0)
+    #[serde(default)]
+    pub pitch_shift_semitones: f32,
+    /// Vocal tract formant shift (-1.0 deeper/darker .. 0.0 natural .. +1.0 lighter/brighter)
+    #[serde(default)]
+    pub formant_shift: f32,
+    /// Vocal fold rasp / tube grit saturation (0.0 to 1.0)
+    #[serde(default = "default_vocal_rasp")]
+    pub rasp_intensity: f32,
+    /// Dynamic split-band 5.5-8.5 kHz De-Esser sibilance reduction in dB (0.0 to 12.0)
+    #[serde(default = "default_de_esser_db")]
+    pub de_esser_db: f32,
+    /// 3.2 kHz vocal clarity / forward presence boost (-6.0 to +10.0 dB)
+    #[serde(default = "default_vocal_presence_db")]
+    pub presence_boost_db: f32,
+    /// 10.5 kHz silky vocal air shelf (-6.0 to +10.0 dB)
+    #[serde(default = "default_vocal_air_db")]
+    pub air_shelf_db: f32,
+    /// Vocal optical/FET leveler compression depth (0.0 to 1.0)
+    #[serde(default = "default_vocal_comp_depth")]
+    pub comp_depth: f32,
+    /// Backing harmony / choir blend level (0.0 to 1.0)
+    #[serde(default = "default_harmony_level")]
+    pub harmony_level: f32,
+    /// Stereo spread of backing vocal harmonies (0.0 mono .. 2.0 wide choir)
+    #[serde(default = "default_harmony_spread")]
+    pub harmony_spread: f32,
+    /// Vocal-priority sidechain ducking depth applied to instruments in dB (0.0 to 9.0)
+    #[serde(default = "default_sidechain_duck_db")]
+    pub sidechain_duck_db: f32,
+    /// Optional explicit vocal archetype override ("auto", "jamaican_tenor", "soulful_rnb_soprano",
+    /// "gritty_rock_baritone", "warm_acoustic_crooner", "operatic_choral", "rap_cadence")
+    #[serde(default)]
+    pub archetype_override: Option<String>,
+    /// Shared acoustic studio room blend aligning AI vocals and live human recordings (0.0 to 1.0)
+    #[serde(default = "default_reverb_room_blend")]
+    pub reverb_room_blend: f32,
+}
+
+fn default_vocal_rasp() -> f32 { 0.35 }
+fn default_de_esser_db() -> f32 { 3.0 }
+fn default_vocal_presence_db() -> f32 { 2.0 }
+fn default_vocal_air_db() -> f32 { 1.2 }
+fn default_vocal_comp_depth() -> f32 { 0.45 }
+fn default_harmony_level() -> f32 { 0.45 }
+fn default_harmony_spread() -> f32 { 1.25 }
+fn default_sidechain_duck_db() -> f32 { 2.6 }
+fn default_reverb_room_blend() -> f32 { 0.22 }
+
+impl Default for VocalSculptConfig {
+    fn default() -> Self {
+        Self {
+            pitch_shift_semitones: 0.0,
+            formant_shift: 0.0,
+            rasp_intensity: default_vocal_rasp(),
+            de_esser_db: default_de_esser_db(),
+            presence_boost_db: default_vocal_presence_db(),
+            air_shelf_db: default_vocal_air_db(),
+            comp_depth: default_vocal_comp_depth(),
+            harmony_level: default_harmony_level(),
+            harmony_spread: default_harmony_spread(),
+            sidechain_duck_db: default_sidechain_duck_db(),
+            archetype_override: None,
+            reverb_room_blend: default_reverb_room_blend(),
+        }
+    }
+}
+
+impl VocalSculptConfig {
+    pub fn sanitized(&self) -> Self {
+        let cf = |v: f32, lo: f32, hi: f32, fb: f32| if v.is_finite() { v.clamp(lo, hi) } else { fb };
+        let arch = self.archetype_override.as_deref().map(str::trim).filter(|s| !s.is_empty() && !s.eq_ignore_ascii_case("auto")).map(str::to_string);
+        Self {
+            pitch_shift_semitones: cf(self.pitch_shift_semitones, -12.0, 12.0, 0.0),
+            formant_shift: cf(self.formant_shift, -1.0, 1.0, 0.0),
+            rasp_intensity: cf(self.rasp_intensity, 0.0, 1.0, 0.35),
+            de_esser_db: cf(self.de_esser_db, 0.0, 12.0, 3.0),
+            presence_boost_db: cf(self.presence_boost_db, -6.0, 10.0, 2.0),
+            air_shelf_db: cf(self.air_shelf_db, -6.0, 10.0, 1.2),
+            comp_depth: cf(self.comp_depth, 0.0, 1.0, 0.45),
+            harmony_level: cf(self.harmony_level, 0.0, 1.0, 0.45),
+            harmony_spread: cf(self.harmony_spread, 0.0, 2.0, 1.25),
+            sidechain_duck_db: cf(self.sidechain_duck_db, 0.0, 9.0, 2.6),
+            archetype_override: arch,
+            reverb_room_blend: cf(self.reverb_room_blend, 0.0, 1.0, 0.22),
+        }
+    }
+}
+
+/// Master Bus Mastering Chain, Stereo Phase Hygiene & Multi-Zone Hardware Output Config.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct MasterBusConfig {
+    /// Master output trim gain in dB (-18.0 to +6.0)
+    #[serde(default)]
+    pub master_gain_db: f32,
+    /// Master 260 Hz low-mid mud cleanup (-9.0 to +3.0 dB)
+    #[serde(default = "default_master_mud_cut")]
+    pub mud_cut_db: f32,
+    /// Master 6.5 kHz AI harshness de-harsh (-9.0 to +3.0 dB)
+    #[serde(default = "default_master_harsh_tame")]
+    pub harsh_tame_db: f32,
+    /// Master 12 kHz mastering air shelf (-6.0 to +6.0 dB)
+    #[serde(default = "default_master_air_boost")]
+    pub air_boost_db: f32,
+    /// SSL-style Master Bus Glue Compressor threshold (-30.0 to 0.0 dBFS)
+    #[serde(default = "default_bus_comp_threshold")]
+    pub bus_comp_threshold_db: f32,
+    /// Master Bus Glue Compressor ratio (1.0 = bypass .. 10.0)
+    #[serde(default = "default_bus_comp_ratio")]
+    pub bus_comp_ratio: f32,
+    /// Studer A800 2-inch analog tape summing warmth & harmonic drive (0.0 to 1.0)
+    #[serde(default = "default_tape_drive")]
+    pub tape_drive: f32,
+    /// Master stereo width (0.0 mono .. 1.0 normal .. 2.0 wide)
+    #[serde(default = "default_master_stereo_width")]
+    pub stereo_width: f32,
+    /// Sub-bass mono centering crossover frequency in Hz (20.0 .. 250.0 Hz)
+    #[serde(default = "default_sub_mono_hz")]
+    pub sub_mono_hz: f32,
+    /// Target integrated loudness in LUFS (-24.0 to -6.0)
+    #[serde(default = "default_master_lufs")]
+    pub target_lufs: f32,
+    /// Selected mastering profile ("auto", "StuderA800Tape1970s", "ModernPunchyPop",
+    /// "ClubEdmSubHeavy", "CinematicOrchestral", "AudiophileJazz")
+    #[serde(default = "default_mastering_profile")]
+    pub mastering_profile: String,
+    /// Mono sum phase-compatibility audition switch
+    #[serde(default)]
+    pub mono_sum_check: bool,
+    /// Hardware Zone 1: Main studio monitor output trim (-24.0 to +6.0 dB)
+    #[serde(default)]
+    pub main_zone_gain_db: f32,
+    /// Hardware Zone 2: Cue / Headphone bus output trim (-24.0 to +6.0 dB)
+    #[serde(default)]
+    pub cue_zone_gain_db: f32,
+    /// Hardware Zone 3: Sub / Booth playback zone trim (-24.0 to +6.0 dB)
+    #[serde(default)]
+    pub sub_zone_gain_db: f32,
+    /// OpenDJ A/B crossfader curve ("equal_power", "linear", "cut")
+    #[serde(default = "default_crossfader_curve")]
+    pub crossfader_curve: String,
+}
+
+fn default_master_mud_cut() -> f32 { -1.2 }
+fn default_master_harsh_tame() -> f32 { -0.8 }
+fn default_master_air_boost() -> f32 { 0.6 }
+fn default_bus_comp_threshold() -> f32 { -12.0 }
+fn default_bus_comp_ratio() -> f32 { 2.2 }
+fn default_tape_drive() -> f32 { 0.55 }
+fn default_master_stereo_width() -> f32 { 1.15 }
+fn default_sub_mono_hz() -> f32 { 110.0 }
+fn default_master_lufs() -> f32 { -14.0 }
+fn default_mastering_profile() -> String { "auto".to_string() }
+fn default_crossfader_curve() -> String { "equal_power".to_string() }
+
+impl Default for MasterBusConfig {
+    fn default() -> Self {
+        Self {
+            master_gain_db: 0.0,
+            mud_cut_db: default_master_mud_cut(),
+            harsh_tame_db: default_master_harsh_tame(),
+            air_boost_db: default_master_air_boost(),
+            bus_comp_threshold_db: default_bus_comp_threshold(),
+            bus_comp_ratio: default_bus_comp_ratio(),
+            tape_drive: default_tape_drive(),
+            stereo_width: default_master_stereo_width(),
+            sub_mono_hz: default_sub_mono_hz(),
+            target_lufs: default_master_lufs(),
+            mastering_profile: default_mastering_profile(),
+            mono_sum_check: false,
+            main_zone_gain_db: 0.0,
+            cue_zone_gain_db: 0.0,
+            sub_zone_gain_db: 0.0,
+            crossfader_curve: default_crossfader_curve(),
+        }
+    }
+}
+
+impl MasterBusConfig {
+    pub fn sanitized(&self) -> Self {
+        let cf = |v: f32, lo: f32, hi: f32, fb: f32| if v.is_finite() { v.clamp(lo, hi) } else { fb };
+        let curve = match self.crossfader_curve.to_ascii_lowercase().trim() {
+            "linear" => "linear",
+            "cut" | "dj_cut" => "cut",
+            _ => "equal_power",
+        };
+        let prof = self.mastering_profile.trim();
+        let mastering_profile = if prof.is_empty() { "auto".to_string() } else { prof.to_string() };
+        Self {
+            master_gain_db: cf(self.master_gain_db, -18.0, 6.0, 0.0),
+            mud_cut_db: cf(self.mud_cut_db, -9.0, 3.0, -1.2),
+            harsh_tame_db: cf(self.harsh_tame_db, -9.0, 3.0, -0.8),
+            air_boost_db: cf(self.air_boost_db, -6.0, 6.0, 0.6),
+            bus_comp_threshold_db: cf(self.bus_comp_threshold_db, -30.0, 0.0, -12.0),
+            bus_comp_ratio: cf(self.bus_comp_ratio, 1.0, 10.0, 2.2),
+            tape_drive: cf(self.tape_drive, 0.0, 1.0, 0.55),
+            stereo_width: cf(self.stereo_width, 0.0, 2.0, 1.15),
+            sub_mono_hz: cf(self.sub_mono_hz, 20.0, 250.0, 110.0),
+            target_lufs: cf(self.target_lufs, -24.0, -6.0, -14.0),
+            mastering_profile,
+            mono_sum_check: self.mono_sum_check,
+            main_zone_gain_db: cf(self.main_zone_gain_db, -24.0, 6.0, 0.0),
+            cue_zone_gain_db: cf(self.cue_zone_gain_db, -24.0, 6.0, 0.0),
+            sub_zone_gain_db: cf(self.sub_zone_gain_db, -24.0, 6.0, 0.0),
+            crossfader_curve: curve.to_string(),
+        }
     }
 }
 
@@ -233,7 +635,7 @@ impl Default for PipelineModelStack {
 }
 
 /// Mixing and mastering parameters for all isolated stems and Stage 5 analog mastering.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct StemMixConfig {
     pub lead_vocal_db: f32,
     pub gospel_choir_db: f32,
@@ -253,9 +655,15 @@ pub struct StemMixConfig {
     pub stereo_width: f32,
     /// Target integrated loudness in LUFS (e.g. -14.0)
     pub target_lufs: f32,
-    /// Full DAW channel strips keyed by canonical stem ID (vocals, backing_harmonies, drums, bass, guitar, keys_synths, percussion_fills, ambience_fx)
+    /// Full DAW channel strips keyed by canonical stem ID (vocals, backing_harmonies, drums, bass, guitar, keys_synths, percussion_fills, ambience_fx, live_recording)
     #[serde(default = "StemChannelStrip::default_studio_channels")]
     pub channels: HashMap<String, StemChannelStrip>,
+    /// Dedicated Vocal Sculpting Console parameters (pitch, formant, rasp, de-esser, compression, choir spread, ducking)
+    #[serde(default)]
+    pub vocal_sculpt: VocalSculptConfig,
+    /// Master Bus Mastering Chain, Stereo Phase Hygiene & Multi-Zone Output Routing
+    #[serde(default)]
+    pub master_bus: MasterBusConfig,
 }
 
 impl Default for StemMixConfig {
@@ -274,12 +682,14 @@ impl Default for StemMixConfig {
             stereo_width: 1.22,
             target_lufs: -14.0,
             channels: StemChannelStrip::default_studio_channels(),
+            vocal_sculpt: VocalSculptConfig::default(),
+            master_bus: MasterBusConfig::default(),
         }
     }
 }
 
 impl StemMixConfig {
-    /// Normalizes legacy or UI stem identifiers to canonical 8-channel mixer IDs.
+    /// Normalizes legacy or UI stem identifiers to canonical 9-channel mixer IDs.
     pub fn canonical_channel_id(stem_id: &str) -> &'static str {
         match stem_id.to_ascii_lowercase().trim() {
             "vocals" | "vocal" | "lead_vocals" | "raspy_tenor_vocals" | "yue_vocals" => "vocals",
@@ -290,6 +700,7 @@ impl StemMixConfig {
             "keys_synths" | "other" | "keys" | "organ" | "synth" | "piano" => "keys_synths",
             "percussion_fills" | "inpainted_drums" | "percussion" | "fills" => "percussion_fills",
             "ambience_fx" | "draft_groove" | "ambience" | "fx" | "strings" => "ambience_fx",
+            "live_recording" | "live_mic" | "overdub" | "human_recording" | "mic" => "live_recording",
             _ => "ambience_fx",
         }
     }
@@ -304,6 +715,9 @@ impl StemMixConfig {
         let canon = Self::canonical_channel_id(stem_id);
         if let Some(strip) = self.channels.get(canon).or_else(|| self.channels.get(stem_id)) {
             return strip.sanitized();
+        }
+        if canon == "live_recording" {
+            return StemChannelStrip::default_live_recording_channel().sanitized();
         }
         let default_map = StemChannelStrip::default_studio_channels();
         let mut strip = default_map.get(canon).cloned().unwrap_or_default();

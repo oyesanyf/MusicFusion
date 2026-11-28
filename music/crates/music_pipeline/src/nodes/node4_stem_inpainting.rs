@@ -268,6 +268,15 @@ impl VirtuosoStemInpaintingNode {
                 } else {
                     self.separate_stems_pure_rust(&base_inst)
                 }
+            } else if let (Some(b), Some(g), Some(k)) = (
+                load_existing_stem(STEM_BASS),
+                load_existing_stem(STEM_GUITAR),
+                load_existing_stem(STEM_KEYS_SYNTHS),
+            ) {
+                // Preserve genuinely discrete genre-matched instrument stems synthesized by Node 2!
+                let d = load_existing_stem(STEM_DRAFT_GROOVE)
+                    .unwrap_or_else(|| self.separate_stems_pure_rust(&base_inst).0);
+                (d, b, g, k)
             } else {
                 self.separate_stems_pure_rust(&base_inst)
             };
@@ -458,6 +467,128 @@ impl VirtuosoStemInpaintingNode {
         state.record_node_transition("virtuoso_stem_inpainting_node");
         info!("VirtuosoStemInpaintingNode completed successfully.");
         Ok(())
+    }
+
+    /// On-demand source separation of any baked stereo mix (AI track or uploaded audio)
+    /// into all 8 editable DAW stems (`vocals`, `backing_harmonies`, `drums`, `bass`,
+    /// `guitar`, `keys_synths`, `percussion_fills`, `ambience_fx`).
+    /// Prefers neural Demucs (`htdemucs`) when available in non-pure-rust mode, with an
+    /// immediate phase-coherent Linkwitz-Riley + Mid/Side Rust fallback.
+    pub async fn separate_baked_track_on_demand(
+        &self,
+        state: &mut MusicProductionState,
+        source_wav: &std::path::Path,
+        prefer_neural: bool,
+    ) -> Result<(String, Vec<String>), PipelineError> {
+        let stems_dir = self.resolve_stems_dir(&state.song_id, state.version);
+        fs::create_dir_all(&stems_dir).map_err(PipelineError::IoError)?;
+
+        let mut backend_used = "rust_linkwitz_riley_ms".to_string();
+        let mut created_keys: Vec<String> = Vec::new();
+
+        if prefer_neural && !state.is_pure_rust() {
+            let uv_bridge = crate::python_bridge::UvBridge::new();
+            let py = uv_bridge
+                .bootstrap_environment(&PathBuf::from(".venv"))
+                .ok()
+                .or_else(crate::python_bridge::UvBridge::detect_host_python);
+            let sep_script =
+                music_fusion::hf_model_discovery::resolve_worker_script("workers/separate_and_inpaint.py");
+            if let Some(py_bin) = py {
+                if sep_script.is_file() {
+                    if let Ok(stems) = uv_bridge
+                        .run_separate_and_inpaint(&py_bin, &sep_script, source_wav, &stems_dir, 240)
+                        .await
+                    {
+                        for (k, p) in stems {
+                            if p.is_file() {
+                                if k == "vocals" {
+                                    state.set_stem(STEM_RASPY_TENOR_VOCALS, p.clone());
+                                    state.set_stem(STEM_YUE_VOCALS, p.clone());
+                                } else if k == "other" {
+                                    state.set_stem(STEM_KEYS_SYNTHS, p.clone());
+                                    state.set_stem(STEM_OTHER, p.clone());
+                                } else if k == "drums" {
+                                    state.set_stem(STEM_DRUMS, p.clone());
+                                    state.set_stem(STEM_INPAINTED_DRUMS, p.clone());
+                                } else if k == "guitar" {
+                                    state.set_stem(STEM_GUITAR, p.clone());
+                                    state.set_stem(STEM_INPAINTED_GUITAR, p.clone());
+                                } else {
+                                    state.set_stem(&k, p.clone());
+                                }
+                                created_keys.push(k);
+                            }
+                        }
+                        if created_keys.len() >= 4 {
+                            backend_used = "htdemucs_neural".to_string();
+                        }
+                    }
+                }
+            }
+        }
+
+        // Fill any missing canonical stems (or perform full fast separation) using phase-coherent Rust separator
+        if created_keys.len() < 8 {
+            let src_path = source_wav.to_path_buf();
+            let stems_dir_clone = stems_dir.clone();
+            let separated_paths = tokio::task::spawn_blocking(move || -> Result<Vec<(String, PathBuf)>, PipelineError> {
+                let mix_buf = AudioBuffer::from_wav_file(&src_path).map_err(|e| {
+                    PipelineError::DspError(format!("Failed to read source audio {:?}: {}", src_path, e))
+                })?;
+                let separated = music_dsp::mixer_dsp::separate_baked_stereo_to_stems(&mix_buf);
+                let mut written = Vec::with_capacity(separated.len());
+                for (name, buf) in separated {
+                    let fname = if name == "vocals" {
+                        "raspy_tenor_vocals.wav".to_string()
+                    } else {
+                        format!("{}.wav", name)
+                    };
+                    let out_path = stems_dir_clone.join(fname);
+                    buf.to_wav_file_with_format(&out_path, WavBitDepth::Pcm16)
+                        .map_err(|e| PipelineError::DspError(e.to_string()))?;
+                    written.push((name, out_path));
+                }
+                Ok(written)
+            })
+            .await
+            .map_err(|e| PipelineError::DspError(format!("Stem separation panicked: {}", e)))??;
+
+            for (name, p) in separated_paths {
+                if created_keys.iter().any(|k| k == &name) {
+                    continue;
+                }
+                match name.as_str() {
+                    "vocals" => {
+                        state.set_stem(STEM_RASPY_TENOR_VOCALS, p.clone());
+                        state.set_stem(STEM_YUE_VOCALS, p.clone());
+                    }
+                    "drums" => {
+                        state.set_stem(STEM_DRUMS, p.clone());
+                        state.set_stem(STEM_INPAINTED_DRUMS, p.clone());
+                    }
+                    "guitar" => {
+                        state.set_stem(STEM_GUITAR, p.clone());
+                        state.set_stem(STEM_INPAINTED_GUITAR, p.clone());
+                    }
+                    "keys_synths" => {
+                        state.set_stem(STEM_KEYS_SYNTHS, p.clone());
+                        state.set_stem(STEM_OTHER, p.clone());
+                    }
+                    _ => {
+                        state.set_stem(&name, p.clone());
+                    }
+                }
+                created_keys.push(name);
+            }
+        }
+
+        state.history.push(format!(
+            "Source separation ({}) split track into {} editable stems",
+            backend_used,
+            created_keys.len()
+        ));
+        Ok((backend_used, created_keys))
     }
 }
 

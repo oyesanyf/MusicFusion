@@ -110,6 +110,7 @@ pub const STEM_BACKING_HARMONIES: &str = "backing_harmonies";
 pub const STEM_KEYS_SYNTHS: &str = "keys_synths";
 pub const STEM_PERCUSSION_FILLS: &str = "percussion_fills";
 pub const STEM_AMBIENCE_FX: &str = "ambience_fx";
+pub const STEM_LIVE_RECORDING: &str = "live_recording";
 
 /// Complete, versioned State container flowing through the 6-stage LangGraph StateGraph.
 #[derive(Debug, Clone, Serialize, Deserialize)]

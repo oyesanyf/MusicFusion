@@ -4386,4 +4386,336 @@ dialog.studio-native-dialog[open] {
   flex-wrap: wrap;
 }
 
+/* ==========================================================================
+   Pro 9-Channel Studio Mixer, Vocal Sculptor, Master Bus & OpenDJ Dual-Deck
+   Follows modern-web-guidance (slider, accessibility, brand-consistent-forms)
+   ========================================================================== */
+.pro-console-fieldset {
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  padding: 10px 12px 12px;
+  margin: 10px 0;
+  background: var(--bg-card-subtle);
+}
+.pro-console-legend {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-primary);
+  padding: 0 6px;
+}
+.pro-console-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: 8px 12px;
+  align-items: end;
+}
+.pro-field,
+.pro-slider-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+.pro-slider-field span {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+}
+.pro-slider-field strong {
+  font-family: var(--mono-font);
+  color: var(--text-primary);
+}
+.pro-slider-field input[type="range"],
+.daw-knob-field input[type="range"],
+.opendj-xfader-input {
+  inline-size: 100%;
+  min-block-size: 24px;
+  accent-color: #10a37f;
+  cursor: pointer;
+}
+.pro-slider-field input[type="range"]:focus-visible,
+.daw-knob-field input[type="range"]:focus-visible,
+.opendj-xfader-input:focus-visible,
+.opendj-cue-pad:focus-visible,
+.opendj-loop-btn:focus-visible,
+.opendj-kill-btn:focus-visible,
+.stem-btn:focus-visible {
+  outline: 2px solid #10a37f;
+  outline-offset: 3px;
+}
+@supports not (accent-color: #10a37f) {
+  .pro-slider-field input[type="range"],
+  .daw-knob-field input[type="range"] {
+    appearance: none;
+    background: transparent;
+  }
+  .pro-slider-field input[type="range"]::-webkit-slider-runnable-track,
+  .daw-knob-field input[type="range"]::-webkit-slider-runnable-track {
+    block-size: 6px;
+    border-radius: 999px;
+    background: #52525b;
+  }
+  .pro-slider-field input[type="range"]::-webkit-slider-thumb,
+  .daw-knob-field input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    inline-size: 16px;
+    block-size: 16px;
+    border-radius: 50%;
+    background: #10a37f;
+    margin-block-start: -5px;
+  }
+  .pro-slider-field input[type="range"]::-moz-range-track,
+  .daw-knob-field input[type="range"]::-moz-range-track {
+    block-size: 6px;
+    border-radius: 999px;
+    background: #52525b;
+  }
+  .pro-slider-field input[type="range"]::-moz-range-thumb,
+  .daw-knob-field input[type="range"]::-moz-range-thumb {
+    inline-size: 16px;
+    block-size: 16px;
+    border-radius: 50%;
+    border: 0;
+    background: #10a37f;
+  }
+}
+
+.btn-accent-sep {
+  border-color: #38bdf8 !important;
+  color: #0284c7;
+}
+.btn-accent-autofix {
+  background: linear-gradient(135deg, #0d9488 0%, #10a37f 100%) !important;
+  color: #fff !important;
+  border-color: #10a37f !important;
+}
+.automix-diagnostics-panel {
+  margin: 8px 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid #10a37f;
+  background: rgba(16, 163, 127, 0.08);
+  font-size: 12px;
+  color: var(--text-primary);
+  line-height: 1.45;
+}
+.pro-phase-box {
+  gap: 6px;
+}
+.phase-corr-meter {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.phase-corr-label {
+  font-size: 10.5px;
+  display: flex;
+  justify-content: space-between;
+}
+.phase-corr-track {
+  position: relative;
+  height: 8px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #ef4444 0%, #f59e0b 45%, #10a37f 100%);
+  border: 1px solid var(--border-color);
+}
+.phase-corr-needle {
+  position: absolute;
+  top: -2px;
+  width: 4px;
+  height: 12px;
+  background: #ffffff;
+  border: 1px solid #111827;
+  border-radius: 2px;
+  transform: translateX(-50%);
+}
+
+/* Per-channel Pro Strip extensions */
+.stem-btn.phase-inv {
+  min-inline-size: 26px;
+  min-block-size: 24px;
+  font-weight: 700;
+}
+.stem-btn.phase-inv.active {
+  background: #f59e0b;
+  color: #111827;
+  border-color: #d97706;
+}
+.daw-pro-details {
+  margin-top: 4px;
+  border-top: 1px dashed var(--border-color);
+  padding-top: 6px;
+}
+.daw-pro-details summary {
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  user-select: none;
+  padding: 2px 0;
+}
+.daw-pro-details .daw-controls-grid {
+  margin-top: 6px;
+}
+.live-overdub-strip {
+  border-color: #f43f5e !important;
+  background: rgba(244, 63, 94, 0.04);
+}
+.btn-record-live.recording {
+  background: #ef4444 !important;
+  color: #ffffff !important;
+  border-color: #dc2626 !important;
+}
+
+/* OpenDJ Dual-Deck A/B Console */
+.opendj-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 230px minmax(0, 1fr);
+  gap: 12px;
+  align-items: stretch;
+}
+@media (max-width: 980px) {
+  .opendj-grid {
+    grid-template-columns: 1fr;
+  }
+}
+.opendj-deck {
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  padding: 10px 12px;
+  background: var(--bg-card-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.opendj-deck-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.opendj-deck-badge {
+  font-size: 11px;
+  font-weight: 800;
+  padding: 3px 8px;
+  border-radius: 6px;
+  letter-spacing: 0.04em;
+}
+.opendj-deck-badge.deck-a {
+  background: #0ea5e9;
+  color: #ffffff;
+}
+.opendj-deck-badge.deck-b {
+  background: #f59e0b;
+  color: #111827;
+}
+.opendj-track-select {
+  flex: 1 1 140px;
+  min-width: 0;
+}
+.opendj-bpm-readout {
+  font-family: var(--mono-font);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+.opendj-wave-canvas {
+  width: 100%;
+  height: 56px;
+  border-radius: 8px;
+  background: #0f172a;
+  border: 1px solid var(--border-color);
+  cursor: pointer;
+}
+.opendj-transport-row,
+.opendj-pads-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.opendj-slider-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.opendj-time {
+  margin-left: auto;
+  font-family: var(--mono-font);
+  font-size: 11.5px;
+  color: var(--text-secondary);
+}
+.opendj-mini-label {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--text-secondary);
+  min-width: 58px;
+}
+.opendj-cue-pad,
+.opendj-loop-btn,
+.opendj-kill-btn,
+.opendj-cue-clear {
+  min-block-size: 26px;
+  min-inline-size: 32px;
+  padding: 3px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  border-radius: 6px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-card);
+  color: var(--text-primary);
+  cursor: pointer;
+}
+.opendj-cue-pad.set {
+  background: #0ea5e9;
+  color: #ffffff;
+  border-color: #0284c7;
+}
+.opendj-loop-btn.active {
+  background: #10a37f;
+  color: #ffffff;
+  border-color: #059669;
+}
+.opendj-kill-btn[aria-pressed="true"] {
+  background: #ef4444;
+  color: #ffffff;
+  border-color: #dc2626;
+}
+.opendj-keylock-btn.active {
+  background: #10a37f !important;
+  color: #ffffff !important;
+}
+.opendj-center-mixer {
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  padding: 12px;
+  background: var(--bg-card);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.opendj-center-title {
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: var(--text-primary);
+}
+.opendj-xfader-labels {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+.opendj-status {
+  font-size: 11px;
+  color: var(--text-secondary);
+  text-align: center;
+  line-height: 1.35;
+}
+
+
 

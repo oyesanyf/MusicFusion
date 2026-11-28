@@ -185,19 +185,33 @@ impl PipelineRunner {
         self.compiled.execute_with_observer(initial_state, Some(&self.checkpointer), Some(observer)).await
     }
 
-    /// Targeted stem regeneration (Node 4 to Node 6): useful for `/api/songs/regenerate-stem`.
+    /// Targeted stem regeneration routed by requested stem name:
+    /// - vocals / raspy_tenor_vocals / yue_vocals -> Node 3 (Vocal Timbre Fusion) .. Node 6
+    /// - drums / draft_groove -> Node 2 (Groove) .. Node 6
+    /// - bass / guitar / keys_synths / percussion_fills / backing_harmonies / ambience_fx -> Node 4 .. Node 6
     pub async fn regenerate_stem(
         &self,
         song_id: &str,
         version: u32,
-        _stem_name: &str,
+        stem_name: &str,
     ) -> Result<MusicProductionState> {
         let mut state = self.checkpointer.load_checkpoint(song_id, version).await?;
         state.advance_version();
-        state.history.push(format!("Regenerating stems for v{}", state.version));
+        let norm = stem_name.to_ascii_lowercase();
+        let entry_node = if norm.contains("vocal") {
+            "vocal_timbre_fusion_node"
+        } else if norm == "draft_groove" {
+            "groove_and_yue_synthesis_node"
+        } else {
+            "virtuoso_stem_inpainting_node"
+        };
+        state.history.push(format!(
+            "Regenerating targeted stem '{}' (entry={}) for v{}",
+            stem_name, entry_node, state.version
+        ));
 
         self.compiled.execute_from_node(
-            "virtuoso_stem_inpainting_node",
+            entry_node,
             None,
             state,
             Some(&self.checkpointer),
@@ -210,13 +224,60 @@ impl PipelineRunner {
         song_id: &str,
         version: u32,
     ) -> Result<MusicProductionState> {
-        let state = self.checkpointer.load_checkpoint(song_id, version).await?;
+        self.master_track_with_profile(song_id, version, None).await
+    }
+
+    /// Dedicated mastering execution honoring an explicit mastering profile override.
+    pub async fn master_track_with_profile(
+        &self,
+        song_id: &str,
+        version: u32,
+        profile: Option<&str>,
+    ) -> Result<MusicProductionState> {
+        let mut state = self.checkpointer.load_checkpoint(song_id, version).await?;
+        if let Some(p) = profile.map(str::trim).filter(|s| !s.is_empty()) {
+            let mut bp = state.blueprint.clone().unwrap_or_else(|| {
+                music_core::schema::SongBlueprint::default_one_love_shining_anthem()
+            });
+            bp.stem_mix.master_bus.mastering_profile = p.to_string();
+            state.blueprint = Some(bp);
+            state.history.push(format!("Mastering v{} with profile '{}'", version, p));
+        }
         self.compiled.execute_from_node(
             "analog_mastering_node",
             Some("analog_mastering_node"),
             state,
             Some(&self.checkpointer),
         ).await
+    }
+
+    /// On-demand source separation of a baked stereo track into all 8 DAW mixer stems.
+    pub async fn separate_stems_on_demand(
+        &self,
+        song_id: &str,
+        version: u32,
+        source_wav: Option<PathBuf>,
+        prefer_neural: bool,
+    ) -> Result<(MusicProductionState, String, Vec<String>)> {
+        let mut state = self.checkpointer.load_checkpoint(song_id, version).await?;
+        let target_src = source_wav
+            .or_else(|| state.get_stem(music_core::state::STEM_FINAL_MASTER).cloned())
+            .or_else(|| state.get_stem(music_core::state::STEM_YUE_INSTRUMENTALS).cloned())
+            .ok_or_else(|| {
+                crate::error::PipelineError::MissingStem(format!(
+                    "No source stereo track available for '{}' v{}",
+                    song_id, version
+                ))
+            })?;
+
+        let node4 = VirtuosoStemInpaintingNode::new().with_storage_dir(&self.storage_dir);
+        let (backend, stems) = node4
+            .separate_baked_track_on_demand(&mut state, &target_src, prefer_neural)
+            .await?;
+        self.checkpointer
+            .save_checkpoint(&state, "on_demand_stem_separation")
+            .await?;
+        Ok((state, backend, stems))
     }
 
     /// Non-destructive DAW bounce (`v{N} -> v{N+1}`): applies updated 8-channel `StemMixConfig`
@@ -247,6 +308,7 @@ impl PipelineRunner {
         let mapped_stems = tokio::task::spawn_blocking(move || -> std::io::Result<Vec<(String, PathBuf)>> {
             std::fs::create_dir_all(&new_stems_dir)?;
             let mut out = Vec::with_capacity(existing_stems.len());
+            let mut written_dsts: std::collections::HashSet<PathBuf> = std::collections::HashSet::new();
             for (k, src) in existing_stems {
                 if !src.is_file() {
                     continue;
@@ -256,7 +318,10 @@ impl PipelineRunner {
                     .map(|n| n.to_os_string())
                     .unwrap_or_else(|| std::ffi::OsString::from(format!("{}.wav", k)));
                 let dst = new_stems_dir.join(fname);
-                if dst != src {
+                if dst != src && written_dsts.insert(dst.clone()) {
+                    if dst.exists() {
+                        let _ = std::fs::remove_file(&dst);
+                    }
                     if std::fs::hard_link(&src, &dst).is_err() {
                         std::fs::copy(&src, &dst)?;
                     }
