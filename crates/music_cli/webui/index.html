@@ -1,0 +1,2048 @@
+<!DOCTYPE html>
+<html lang="en" class="chatgpt-theme" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="MusicFusion AI Web Studio - Universal 2-Column DAW Music Producer & Multi-LLM Iteration Studio">
+  <title>MusicFusion AI Studio | Universal AI Music Producer</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body class="theme-chatgpt-light" data-theme="light">
+  <div class="chatgpt-app" id="chatgpt-app">
+
+    <!-- ============================================================ -->
+    <!-- LEFT SIDEBAR: History, Presets, Hardware Telemetry          -->
+    <!-- ============================================================ -->
+    <aside class="chatgpt-sidebar" id="chatgpt-sidebar" aria-label="Studio Sidebar">
+      <!-- Sidebar Header -->
+      <div class="sidebar-top">
+        <div class="sidebar-brand-box" id="sidebar-brand-home" title="MusicFusion AI Studio">
+          <div class="sidebar-brand-icon">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M9 18V5l12-2v13"></path>
+              <circle cx="6" cy="18" r="3"></circle>
+              <circle cx="18" cy="16" r="3"></circle>
+            </svg>
+          </div>
+          <div class="sidebar-brand-text">
+            <span class="sidebar-brand-title">MusicFusion</span>
+            <span class="sidebar-brand-sub">Universal AI Producer</span>
+          </div>
+        </div>
+        <div class="sidebar-top-actions">
+          <button type="button" class="sidebar-toggle-btn" id="sidebar-toggle-btn" title="Collapse sidebar (Ctrl+[)">◫</button>
+        </div>
+      </div>
+
+      <!-- + New Song Button (Zero Audio Sampling / Pure Generation) -->
+      <div class="sidebar-action-wrap" style="display:flex; flex-direction:column; gap:8px;">
+        <button type="button" class="sidebar-new-btn" id="sidebar-new-song" title="Start a brand-new song project (Ctrl+N)">
+          <span class="btn-icon">➕</span>
+          <span class="btn-text">New Song</span>
+          <span class="btn-kbd">Ctrl+N</span>
+        </button>
+      </div>
+
+      <!-- Scrollable Navigation and History -->
+      <nav class="sidebar-nav-list" id="sidebar-nav-list" aria-label="Albums and Song Library">
+        <!-- Section: Unique Albums -->
+        <div class="sidebar-section-header" style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+          <span class="section-title">💿 UNIQUE ALBUMS</span>
+          <div style="display:flex; align-items:center; gap:6px;">
+            <span class="section-count" id="albums-count">0</span>
+            <button type="button" class="sidebar-mini-action-btn" id="btn-sidebar-new-album">+ New Album</button>
+          </div>
+        </div>
+
+        <div class="sidebar-albums-container" id="sidebar-albums-list">
+          <div class="sidebar-albums-empty" id="sidebar-albums-empty">
+            No albums yet. Like any generated poem song and click <strong>Move to Album</strong> to start a unique album.
+          </div>
+        </div>
+
+        <div class="sidebar-divider"></div>
+
+        <!-- Section: Unassigned / Draft Songs & Version History -->
+        <div class="sidebar-section-header" style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+          <span class="section-title" id="sidebar-songs-heading">UNASSIGNED SONGS</span>
+          <div style="display:flex; align-items:center; gap:6px;">
+            <span class="section-count" id="history-count">0</span>
+            <button type="button" class="sidebar-mini-action-btn" id="btn-toggle-song-filter" aria-pressed="false">Show All</button>
+          </div>
+        </div>
+
+        <div class="sidebar-history-container" id="sidebar-song-history">
+          <div class="sidebar-albums-empty">
+            Loading your studio catalog… Click <strong>+ New Song</strong> to write or paste lyrics and generate a track with open-weight models.
+          </div>
+        </div>
+
+        <div class="sidebar-divider"></div>
+
+        <!-- Section: Genre Presets Accordion -->
+        <div class="sidebar-section-header accordion-toggle" id="presets-accordion-toggle" tabindex="0">
+          <span class="section-title">GENRE HIT TEMPLATES</span>
+          <span class="accordion-chevron" id="presets-chevron">▾</span>
+        </div>
+
+        <div class="sidebar-presets-list" id="sidebar-presets-list">
+          <button type="button" class="preset-btn active" data-genre="Roots Reggae" data-bpm="76" data-key="A Major" title="Flagship 76 BPM 1977 Roots Reggae 'One Love' Anthem">
+            <span class="preset-icon">🇯🇲</span>
+            <span class="preset-name">Roots Reggae ("One Love")</span>
+            <span class="preset-bpm">76 BPM</span>
+          </button>
+          <button type="button" class="preset-btn" data-genre="Afrobeats" data-bpm="104" data-key="C Major" title="Syncopated Tresillo log-drum, energetic brass">
+            <span class="preset-icon">🌍</span>
+            <span class="preset-name">Afrobeats Hit</span>
+            <span class="preset-bpm">104 BPM</span>
+          </button>
+          <button type="button" class="preset-btn" data-genre="Amapiano" data-bpm="113" data-key="F Minor" title="Deep South African log-drum bassline, warm Rhodes">
+            <span class="preset-icon">🎹</span>
+            <span class="preset-name">Amapiano Groove</span>
+            <span class="preset-bpm">113 BPM</span>
+          </button>
+          <button type="button" class="preset-btn" data-genre="Soul / Gospel" data-bpm="72" data-key="G Major" title="Lush backing gospel choir, Hammond B3 organ">
+            <span class="preset-icon">🎤</span>
+            <span class="preset-name">Soul &amp; Gospel Choir</span>
+            <span class="preset-bpm">72 BPM</span>
+          </button>
+          <button type="button" class="preset-btn" data-genre="Hip-Hop / Trap" data-bpm="140" data-key="C# Minor" title="Punchy 808 sub-bass, rolling hi-hats">
+            <span class="preset-icon">🥁</span>
+            <span class="preset-name">Hip-Hop &amp; 808 Trap</span>
+            <span class="preset-bpm">140 BPM</span>
+          </button>
+          <button type="button" class="preset-btn" data-genre="Blues Rock" data-bpm="120" data-key="E Minor" title="Soaring psychedelic overdrive and wah-wah guitar solos">
+            <span class="preset-icon">🎸</span>
+            <span class="preset-name">Stadium Blues-Rock</span>
+            <span class="preset-bpm">120 BPM</span>
+          </button>
+          <button type="button" class="preset-btn" data-genre="Jazz Fusion" data-bpm="128" data-key="D Dorian" title="Modal improvisation, swing ride cymbal, acoustic upright bass">
+            <span class="preset-icon">🎷</span>
+            <span class="preset-name">Modern Jazz Fusion</span>
+            <span class="preset-bpm">128 BPM</span>
+          </button>
+          <button type="button" class="preset-btn" data-genre="Cinematic Orchestral" data-bpm="65" data-key="D Minor" title="Dramatic strings, timpani swells, epic French horns">
+            <span class="preset-icon">🎻</span>
+            <span class="preset-name">Cinematic Orchestral</span>
+            <span class="preset-bpm">65 BPM</span>
+          </button>
+          <button type="button" class="preset-btn" data-genre="EDM / House" data-bpm="126" data-key="A Minor" title="Four-on-the-floor kick, pumping sidechain, synth leads">
+            <span class="preset-icon">⚡</span>
+            <span class="preset-name">EDM / Club House</span>
+            <span class="preset-bpm">126 BPM</span>
+          </button>
+          <button type="button" class="preset-btn" data-genre="Latin / Bossa" data-bpm="118" data-key="D Major" title="Nylon classical guitar, syncopated surdo, montuno piano">
+            <span class="preset-icon">🌴</span>
+            <span class="preset-name">Latin Bossa Nova</span>
+            <span class="preset-bpm">118 BPM</span>
+          </button>
+        </div>
+      </nav>
+
+      <!-- Sidebar Footer: ChatGPT Bottom-Left User Profile & Popover Menu -->
+      <div class="sidebar-footer" id="sidebar-user-footer">
+        <!-- Floating ChatGPT User Account Popover Menu (Matches chatgpt.com) -->
+        <div class="chatgpt-user-popover hidden" id="chatgpt-user-popover" role="menu" aria-label="Account and Settings Menu">
+          <button type="button" class="popover-profile-header" data-settings-tab="profile">
+            <span class="user-avatar-circle">OY</span>
+            <span class="user-profile-text">
+              <span class="user-profile-name">oyesanyf</span>
+              <span class="user-profile-sub">Personal account</span>
+            </span>
+            <span class="popover-chevron">›</span>
+          </button>
+
+          <div class="popover-divider"></div>
+
+          <button type="button" class="popover-menu-item" data-settings-tab="models" role="menuitem">
+            <span class="popover-item-icon">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L14.8 8.5L22 9.3L16.5 14L18.2 21L12 17.3L5.8 21L7.5 14L2 9.3L9.2 8.5L12 2Z"/></svg>
+            </span>
+            <span class="popover-item-label">Upgrade plan</span>
+          </button>
+
+          <button type="button" class="popover-menu-item" data-settings-tab="personalization" role="menuitem">
+            <span class="popover-item-icon">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M9 10h.01M15 10h.01M9.5 15a3.5 3.5 0 0 0 5 0"/></svg>
+            </span>
+            <span class="popover-item-label">Personalization</span>
+          </button>
+
+          <button type="button" class="popover-menu-item" data-settings-tab="profile" role="menuitem">
+            <span class="popover-item-icon">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M6 20v-1a6 6 0 0 1 12 0v1"/></svg>
+            </span>
+            <span class="popover-item-label">Profile</span>
+          </button>
+
+          <button type="button" class="popover-menu-item" id="btn-popover-open-settings" data-settings-tab="audio" role="menuitem">
+            <span class="popover-item-icon">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+            </span>
+            <span class="popover-item-label">Settings</span>
+          </button>
+
+          <div class="popover-divider"></div>
+
+          <button type="button" class="popover-menu-item" data-settings-tab="help" role="menuitem">
+            <span class="popover-item-icon">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="4"/><line x1="4.93" y1="4.93" x2="9.17" y2="9.17"/><line x1="14.83" y1="14.83" x2="19.07" y2="19.07"/><line x1="14.83" y1="9.17" x2="19.07" y2="4.93"/><line x1="4.93" y1="19.07" x2="9.17" y2="14.83"/></svg>
+            </span>
+            <span class="popover-item-label">Help</span>
+            <span class="popover-chevron">›</span>
+          </button>
+
+          <button type="button" class="popover-menu-item" id="btn-popover-logout" role="menuitem">
+            <span class="popover-item-icon">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+            </span>
+            <span class="popover-item-label">Log out</span>
+          </button>
+        </div>
+
+        <!-- Bottom-Left User Profile Trigger Button (Matches chatgpt.com) -->
+        <button type="button" class="chatgpt-user-trigger" id="btn-user-profile-trigger" aria-expanded="false" title="Open Account &amp; Settings Menu (Audio Output, Microphone, Live Hardware)">
+          <span class="user-avatar-circle">OY</span>
+          <span class="user-profile-text">
+            <span class="user-profile-name">oyesanyf</span>
+            <span class="user-profile-sub">Personal account</span>
+          </span>
+          <span class="popover-chevron">›</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Sidebar Resize Handle -->
+    <div class="sidebar-resizer" id="sidebar-resizer" title="Drag to resize sidebar"></div>
+
+    <!-- ============================================================ -->
+    <!-- MAIN CHAT CANVAS & DAW STUDIO                                -->
+    <!-- ============================================================ -->
+    <main class="chatgpt-main-content" id="chatgpt-main-content">
+      <!-- Minimal Top Header Bar -->
+      <header class="chatgpt-top-header">
+        <div class="top-nav-left">
+          <button type="button" class="sidebar-open-btn" id="sidebar-open-btn" title="Open sidebar">☰</button>
+          <div class="active-track-info">
+            <h1 class="header-track-title" id="header-track-title">One Love Compassion Anthem</h1>
+            <span class="header-genre-badge" id="header-genre-pill">🇯🇲 Roots Reggae</span>
+          </div>
+          <!-- A/B Version Switcher -->
+          <div class="version-switcher-wrapper">
+            <label for="header-version-select" class="sr-only">Switch Version</label>
+            <select id="header-version-select" class="version-select" title="Compare versions (v1 vs v2)">
+              <option value="1" selected>Version 1 (76 BPM Original Master)</option>
+              <option value="2">Version 2 (80 BPM Wah Lead &amp; Sub-Bass Boost)</option>
+            </select>
+          </div>
+
+          <!-- ChatGPT Centered Segmented Pill (Chat / New Song vs Work / Studio) -->
+          <div class="chatgpt-segmented-switch" title="Switch between New Song Chat Composer and Studio Player">
+            <button type="button" class="chatgpt-seg-btn" id="seg-btn-chat">Chat</button>
+            <button type="button" class="chatgpt-seg-btn active" id="seg-btn-studio">Work</button>
+          </div>
+        </div>
+
+        <div class="top-nav-right">
+          <!-- Multi-LLM Deliberation Panel Badge -->
+          <div class="panel-models-badge" title="Active Multi-LLM Iteration Specialist Panel">
+            <span class="panel-icon">✨</span>
+            <span class="panel-text">Multi-LLM Panel:</span>
+            <span class="panel-chip lyricist" title="Lyric &amp; Hook Refiner">Lyricist: flint</span>
+            <span class="panel-chip arranger" title="Arrangement &amp; Groove">Arranger: glm4</span>
+            <span class="panel-chip engineer" title="Sound Engineer">Eng: qwen2.5</span>
+            <span class="panel-chip copilot" title="Iteration Co-Pilot &amp; Diff Architect">Co-Pilot: deepseek-r1</span>
+            <span class="panel-chip judge" title="Judge Gate">Judge: qwen2.5</span>
+          </div>
+
+          <!-- Quick Mic Test & Settings Trigger Buttons -->
+          <button type="button" class="header-action-btn" id="btn-header-mic-test" title="Test Microphone &amp; Voice Input">
+            🎙️ Mic
+          </button>
+          <button type="button" class="header-action-btn" id="btn-header-open-settings" title="Open Settings (Audio Output, Microphone Choice, Live Hardware &amp; Models)">
+            ⚙️ Settings
+          </button>
+
+          <!-- Theme Toggle -->
+          <button type="button" class="theme-toggle-btn" id="theme-toggle-btn" title="Toggle Theme (ChatGPT Light / ChatGPT Dark)">☀️</button>
+        </div>
+      </header>
+
+      <!-- Viewport / Conversation Stream -->
+      <div class="chatgpt-viewport" id="chatgpt-viewport">
+        <div class="chat-messages" id="chat-messages">
+
+          <!-- ============================================================ -->
+          <!-- DUAL-MODE LYRICS STUDIO & OPEN-WEIGHT SONG COMPOSER          -->
+          <!-- ============================================================ -->
+          <section class="chatgpt-new-song-hero hidden" id="new-song-chat-hero" aria-label="Dual-Mode Lyrics Studio and Open-Weight Song Composer">
+            <h2 class="chatgpt-hero-heading">Write or paste lyrics &amp; compose 100% open-weight music</h2>
+            <p class="chatgpt-hero-sub">Provide your own lyrics/poem (preserved <strong>100% verbatim</strong>) or let local AI draft original structured lyrics. Synthesized strictly with local open-weight models and tuned through the <strong>Nimble 5-Gate Decision Engine</strong>.</p>
+
+            <!-- Main ChatGPT Pill Composer Box -->
+            <div class="chatgpt-pill-composer-box">
+              <!-- Dual-Mode Lyrics Studio Fieldset (Native Radio Buttons per Form Accessibility) -->
+              <fieldset class="lyrics-mode-fieldset" id="lyrics-mode-fieldset">
+                <legend class="lyrics-mode-legend">🎤 Lyrics Mode</legend>
+                <div class="lyrics-mode-options">
+                  <div class="lyrics-mode-option">
+                    <input type="radio" id="radio-lyrics-user" name="hero_lyrics_mode" value="user_provided" checked>
+                    <label for="radio-lyrics-user">Write / Paste My Own Lyrics (100% Verbatim)</label>
+                  </div>
+                  <div class="lyrics-mode-option">
+                    <input type="radio" id="radio-lyrics-ai" name="hero_lyrics_mode" value="ai_generated">
+                    <label for="radio-lyrics-ai">Let Local AI Write Original Lyrics</label>
+                  </div>
+                </div>
+              </fieldset>
+
+              <!-- AI Songwriting Topic Panel (Shown in AI Mode) -->
+              <div id="ai-lyrics-topic-panel" class="ai-lyrics-topic-panel hidden">
+                <label for="lyrics-topic-input" style="font-size:12.5px; font-weight:700; color:var(--text-primary); display:block; margin-bottom:4px;">
+                  ✍️ SONG TOPIC, STORY OR EMOTION (FOR LOCAL AI LYRICIST):
+                </label>
+                <div class="ai-topic-action-row">
+                  <input type="text" id="lyrics-topic-input" name="lyrics_topic" class="album-form-control" maxlength="240" placeholder="e.g., Walking at midnight by a silver river dreaming of peace and morning light...">
+                  <button type="button" class="chatgpt-blue-send-btn" id="btn-ai-draft-lyrics" style="white-space:nowrap;">
+                    ✨ AI Write Lyrics Draft
+                  </button>
+                </div>
+                <div id="ai-lyrics-draft-status" class="ai-lyrics-draft-status" role="status" aria-live="polite"></div>
+              </div>
+
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-top:10px; margin-bottom:4px; gap:8px; flex-wrap:wrap;">
+                <label for="new-song-nl-prompt" style="font-size:12.5px; font-weight:700; color:var(--text-primary);">🎵 STYLE DIRECTION &amp; ARRANGEMENT PROMPT (OPTIONAL IF LYRICS BELOW):</label>
+                <span id="new-song-album-target-pill" class="album-target-pill hidden"></span>
+              </div>
+              <p id="new-song-nl-hint" style="font-size:11.5px; color:var(--text-muted); margin-bottom:6px;">Describe the instruments, vocal character, groove, and studio feel — or paste a poem directly here when using User-Provided mode.</p>
+              <textarea id="new-song-nl-prompt" name="poem_or_prompt" class="chatgpt-nl-textarea" rows="4" aria-describedby="new-song-nl-hint" placeholder="e.g., Warm 1988 acoustic folk ballad with intimate raspy tenor vocals, fingerpicked guitar, brush drums, upright bass..." spellcheck="true"></textarea>
+
+              <!-- Editable Sung Lyrics Box (100% Verbatim or Reviewed AI Draft) -->
+              <div style="margin-top:12px; padding-top:12px; border-top:1px solid var(--border-subtle);">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px; flex-wrap:wrap; gap:6px;">
+                  <label for="new-song-lyrics-input" id="new-song-lyrics-label" style="font-size:12.5px; font-weight:700; color:var(--text-primary);">📜 SONG LYRICS / POEM (PRESERVED 100% VERBATIM WHEN PROVIDED):</label>
+                  <span id="lyrics-preservation-badge" class="open-weight-pill">Verbatim Protected</span>
+                </div>
+                <p id="new-song-lyrics-hint" style="font-size:11.5px; color:var(--text-muted); margin-bottom:6px;">Every word and section tag ([Verse 1], [Chorus], [Bridge]) you write or edit here is passed verbatim without rewriting.</p>
+                <textarea id="new-song-lyrics-input" name="custom_lyrics" class="chatgpt-nl-textarea" rows="5" style="min-height:110px; font-size:13px;" aria-describedby="new-song-lyrics-hint" placeholder="[Verse 1]&#10;Write or paste your lyrics here as-is, or click 'AI Write Lyrics Draft' above..." spellcheck="true"></textarea>
+              </div>
+
+              <!-- Open-Weight Engine, Commercial Compliance & Nimble Decision Quick Bar -->
+              <div class="hero-engine-compliance-row">
+                <div>
+                  <label for="hero-open-weight-select" class="hero-mini-label">Open-Weight Synthesizer</label>
+                  <select id="hero-open-weight-select" class="version-select" style="width:100%; font-size:12px;">
+                    <option value="ACE-Step/acestep-v15-turbo" selected>ACE-Step 1.5 Turbo (MIT • 2B • All-Round Anchor)</option>
+                    <option value="ACE-Step/acestep-v15-xl-turbo">ACE-Step 1.5 XL (MIT • 4B • Studio Full-Song)</option>
+                    <option value="tencent/SongGeneration">LeVo 2 / SongGeneration (Custom NC • Peak Vocal Fidelity)</option>
+                    <option value="m-a-p/YuE2-3B">YuE2 3B (CC BY-NC 4.0 • Long-Form Suno-Style Vocals)</option>
+                    <option value="MiniMaxAI/MiniMax-Music3">MiniMax-Music3 (Community &lt;$20M • 5-Min Full-Song)</option>
+                    <option value="ASLP-lab/DiffRhythm2">DiffRhythm 2 (Apache 2.0 • Fast Diffusion)</option>
+                    <option value="openmusic/Muse">Muse (MIT/Apache 2.0 • Open Alignment &amp; LoRA)</option>
+                    <option value="stabilityai/stable-audio-open-1.0">Stable Audio Open (CC / Community &lt;$1M • Instrumentals)</option>
+                    <option value="facebook/musicgen-large">MusicGen Large 3.3B (CC BY-NC 4.0 • Melody Conditioned)</option>
+                    <option value="google/magenta-realtime-2">Magenta RealTime 2 (Apache 2.0 • Live Instrumental Streaming)</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="hero-decision-model-select" class="hero-mini-label">Nimble Decision Gate Tier</label>
+                  <select id="hero-decision-model-select" class="version-select" style="width:100%; font-size:12px;">
+                    <option value="auto" selected>Auto (Local Bespoke-Nimble-9B → Qwen2.5 → System-1)</option>
+                    <option value="bespokelabs/Bespoke-Nimble-9B">Bespoke-Nimble-9B (Local Ollama / HF)</option>
+                    <option value="bespokelabs/Bespoke-Nimble-9B-v3">Bespoke-Nimble-9B-v3 (Local v3 Tier)</option>
+                    <option value="qwen2.5">Qwen 2.5 (Local Ollama Fallback)</option>
+                    <option value="fast_deterministic">System-1 Deterministic (&lt;1 ms / 0 VRAM)</option>
+                  </select>
+                </div>
+                <div class="commercial-toggle-wrap">
+                  <input type="checkbox" id="checkbox-commercial-only" name="commercial_only">
+                  <label for="checkbox-commercial-only" class="commercial-toggle-label">Commercial-Safe Weights Only (Hide NC Models)</label>
+                </div>
+              </div>
+
+              <!-- Optional Target Album Selector when composing directly for an Album -->
+              <div style="margin-top:12px; padding-top:12px; border-top:1px solid var(--border-subtle); display:grid; grid-template-columns:1fr; gap:4px;">
+                <label for="hero-target-album-select" style="font-size:12px; font-weight:600; color:var(--text-secondary);">💿 DESTINATION AFTER GENERATION:</label>
+                <select id="hero-target-album-select" name="target_album_id" class="version-select" style="width:100%; max-width:100%; min-height:40px; font-size:13px;">
+                  <option value="" selected>Keep in Unassigned Songs first (Listen &amp; Move to a Unique Album if I like it)</option>
+                </select>
+              </div>
+
+              <!-- Dedicated ModelFusion Text-to-Voice (TTS) Section -->
+              <div class="chatgpt-tts-control-box" style="margin-top:14px; padding:14px 16px; background:var(--bg-card-subtle); border:1px solid var(--border-color); border-radius:16px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                  <span style="font-size:12.5px; font-weight:700; color:var(--text-primary);">🎤 MODELFUSION TEXT-TO-VOICE (TTS) VOCAL ENGINE:</span>
+                  <span style="font-size:11px; color:#10a37f; font-weight:600;">✨ Local Open-Weight Vocalists</span>
+                </div>
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:4px;">
+                  <div>
+                    <label for="hero-tts-model-select" style="font-size:11px; font-weight:600; color:var(--text-muted); display:block; margin-bottom:4px;">TTS Synthesis Model:</label>
+                    <select id="hero-tts-model-select" class="version-select" style="width:100%; font-size:12px;">
+                      <option value="f5-tts" selected>F5-TTS / Kokoro-82M (Ultra-Clear Studio Lead Vocal)</option>
+                      <option value="suno-bark">Suno Bark (Expressive Singing &amp; Melodic Phrasing)</option>
+                      <option value="coqui-xtts">Coqui XTTS-v2 (Zero-Shot Timbre &amp; Cloning)</option>
+                      <option value="fish-speech">Fish-Speech-1.5 (Natural Emotional Cadence)</option>
+                      <option value="parler-tts">Parler-TTS Large (Style-Prompted Gospel Choir)</option>
+                      <option value="seed-vc">Plachtaa Seed-VC (Pitch-Locked Timbre Fusion)</option>
+                      <option value="david_lead_zira_choir">System Dual-Voice (Lead + Choir Harmony 48kHz)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label for="hero-tts-style-select" style="font-size:11px; font-weight:600; color:var(--text-muted); display:block; margin-bottom:4px;">Vocal Delivery Style:</label>
+                    <select id="hero-tts-style-select" class="version-select" style="width:100%; font-size:12px;">
+                      <option value="lead_tenor" selected>Soulful Raspy Male Tenor (Lead)</option>
+                      <option value="gospel_choir">Lead Tenor + 3-Part Gospel Backing Choir</option>
+                      <option value="female_soprano">Soulful Female Soprano Lead</option>
+                      <option value="rock_baritone">Gritty Rock Baritone</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Composer Toolbar (Genre, BPM, Key, Generate Button) -->
+              <div class="chatgpt-composer-toolbar">
+                <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                  <label for="hero-genre-select" class="visually-hidden">Musical Style</label>
+                  <select id="hero-genre-select" class="version-select" title="Select Musical Style">
+                    <option value="" selected>✨ Auto-Detect from Prompt (Natural Language)</option>
+                    <option value="Global Radio Pop Hit">✨ Pop / Synthpop (122 BPM)</option>
+                    <option value="Acoustic Folk &amp; Poem Ballad">🪕 Acoustic Folk &amp; Poem Ballad (80 BPM)</option>
+                    <option value="Roots Reggae">🇯🇲 Roots Reggae (76 BPM)</option>
+                    <option value="Afrobeats">🌍 Afrobeats (105 BPM)</option>
+                    <option value="Amapiano">🎹 Amapiano (113 BPM)</option>
+                    <option value="Soul / Gospel">🎤 Soul &amp; Gospel (72 BPM)</option>
+                    <option value="Blues Rock">🎸 Blues Rock (120 BPM)</option>
+                    <option value="Hip-Hop / Trap">🥁 Hip-Hop / Trap (140 BPM)</option>
+                    <option value="Jazz Fusion">🎷 Jazz Fusion (128 BPM)</option>
+                    <option value="EDM / House">⚡ EDM / House (126 BPM)</option>
+                    <option value="Cinematic Orchestral">🎻 Cinematic Orchestral (80 BPM)</option>
+                  </select>
+                  <button type="button" class="rate-btn" id="btn-hero-back-studio" title="Return to Active Song Player">🎧 Back to Active Song</button>
+                </div>
+
+                <button type="button" class="chatgpt-blue-send-btn" id="btn-generate-new-song-main">
+                  <span>🚀 Generate Complete Song (Open-Weight)</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- ChatGPT Quick Example Starters (1-Click Prefill for Different Genres) -->
+            <div class="chatgpt-quick-actions" aria-label="Example Prompt Templates">
+              <div style="font-size:11.5px; font-weight:600; color:var(--text-muted); padding:0 14px 4px;">CLICK ANY FULL-BAND + VOCAL EXAMPLE BELOW TO PREFILL:</div>
+              <button type="button" class="chatgpt-quick-action-row" data-template="reggae">
+                <span>🇯🇲</span>
+                <span><strong>1977 Roots Reggae Anthem</strong> — Raspy Jamaican Tenor Lead + Gospel Choir + One-Drop Drums + Sub-Bass + 16-Bar Wah Guitar Solo</span>
+              </button>
+              <button type="button" class="chatgpt-quick-action-row" data-template="afrobeats">
+                <span>🌍</span>
+                <span><strong>Lagos Sunrise Afrobeats Hit</strong> — Melodic Lead &amp; Choir Vocals + Syncopated Tresillo Log-Drum + Highlife Guitar + Saxophone Brass</span>
+              </button>
+              <button type="button" class="chatgpt-quick-action-row" data-template="bluesrock">
+                <span>🎸</span>
+                <span><strong>Stadium Blues-Rock Odyssey</strong> — Gritty Rock Baritone Vocal + Soaring Overdriven Wah Guitar Solo + Punchy Live Drums + Hammond B3</span>
+              </button>
+              <button type="button" class="chatgpt-quick-action-row" data-template="gospel">
+                <span>🎤</span>
+                <span><strong>Soul &amp; Gospel Choir Ballad</strong> — Soulful Lead Vocal + 4-Part Gospel Harmony Choir + Warm Rhodes Piano + Upright Bass + Horns</span>
+              </button>
+            </div>
+          </section>
+
+          <!-- ============================================================ -->
+          <!-- INTERACTIVE UNIQUE ALBUM STUDIO WORKSPACE                    -->
+          <!-- ============================================================ -->
+          <section class="album-workspace-card hidden" id="album-workspace-section" aria-labelledby="album-view-title">
+            <div class="album-workspace-header">
+              <div class="album-cover-box" id="album-view-cover-wrap">
+                <img id="album-view-cover-img" class="album-cover-img hidden" src="" alt="Album cover art">
+                <span id="album-view-cover-fallback" class="album-cover-fallback" aria-hidden="true">💿</span>
+              </div>
+              <div class="album-header-meta">
+                <div class="album-badge-row">
+                  <span class="album-unique-pill">UNIQUE ALBUM</span>
+                  <span class="album-track-count-pill" id="album-view-count">0 songs</span>
+                </div>
+                <h2 class="album-view-title" id="album-view-title">My Poem Album</h2>
+                <div class="album-view-artist" id="album-view-artist">Original Poems &amp; Studio Vocalist</div>
+                <p class="album-view-desc" id="album-view-desc"></p>
+                <div class="album-disk-path-row">
+                  <span>Saved on disk:</span>
+                  <code id="album-view-disk-path">D:\music\Albums</code>
+                </div>
+              </div>
+              <div class="album-header-actions">
+                <button type="button" class="btn-album-primary" id="btn-album-play-all">▶ Play Full Album</button>
+                <button type="button" class="btn-album-accent" id="btn-album-add-poem-song">➕ Add Poem Song to Album</button>
+                <button type="button" class="btn-album-secondary" id="btn-album-edit-meta">✏️ Edit Album</button>
+                <a href="#" id="btn-album-export-zip" class="btn-album-secondary" download>⬇ Download Album (.zip)</a>
+                <button type="button" class="btn-album-secondary" id="btn-album-delete">🗑️ Delete Album</button>
+                <button type="button" class="btn-album-secondary" id="btn-album-close-view" aria-label="Close album studio view">✕ Close</button>
+              </div>
+            </div>
+
+            <!-- Quick Add Existing Song Bar -->
+            <div class="album-add-existing-bar" id="album-add-existing-bar">
+              <label for="album-existing-song-picker" class="album-add-existing-label">Add an existing studio song to this album:</label>
+              <div class="album-add-existing-controls">
+                <select id="album-existing-song-picker" name="song_to_add" class="version-select"></select>
+                <button type="button" class="btn-album-secondary" id="btn-album-add-existing">📥 Move Song into Album</button>
+              </div>
+            </div>
+
+            <!-- Ordered Album Tracklist -->
+            <ol class="album-tracklist" id="album-view-tracklist" role="list"></ol>
+          </section>
+
+          <!-- Active Studio Model & HITL Decision Confirmation Banner -->
+          <div id="hitl-decision-banner" class="hitl-decision-banner hidden" role="region" aria-label="Decision Confirmation Prompt">
+            <div class="hitl-banner-content">
+              <strong id="hitl-banner-title">⚠️ Human-in-the-Loop Confirmation Suggested</strong>
+              <p id="hitl-banner-reason"></p>
+            </div>
+            <div class="hitl-banner-actions">
+              <button type="button" class="btn-album-primary" id="btn-hitl-confirm">✓ Confirm &amp; Apply</button>
+              <button type="button" class="btn-album-secondary" id="btn-hitl-dismiss">Dismiss</button>
+            </div>
+          </div>
+
+          <div id="studio-polite-announcer" class="visually-hidden" role="status" aria-live="polite" aria-atomic="true"></div>
+
+          <!-- User Message Bubble -->
+          <div class="message-bubble user-bubble">
+            <div class="bubble-header">
+              <span class="bubble-avatar user-avatar">👤</span>
+              <span class="bubble-author">You</span>
+              <span class="bubble-timestamp">Studio Prompt</span>
+            </div>
+            <div class="bubble-content" id="active-user-prompt">
+              Open-weight 48 kHz studio composition — click "+ New Song" to write or paste lyrics, pick any open-weight model, and sculpt all 8 channels in the DAW Mixer below.
+            </div>
+          </div>
+
+          <!-- Assistant Message Bubble: Interactive Song Card -->
+          <div class="message-bubble assistant-bubble" id="assistant-bubble-active">
+            <div class="bubble-header">
+              <span class="bubble-avatar assistant-avatar">🎵</span>
+              <span class="bubble-author">Universal Music Producer</span>
+              <span class="bubble-timestamp">Open-Weight 48 kHz</span>
+              <span class="bubble-quality-badge success" id="card-model-badge">✓ ACE-Step 1.5 • Nimble 5-Gate Verified</span>
+            </div>
+
+            <!-- THE INTERACTIVE SONG CARD -->
+            <div class="song-card" id="active-song-card">
+              <!-- Card Header -->
+              <div class="song-card-header">
+                <div class="song-card-title-group">
+                  <div class="song-card-title" id="card-song-title">Studio Ready — Select or Create a Song</div>
+                  <div class="song-card-subtitle" id="card-song-meta">Open-Weight Studio • 48 kHz 16-Bit PCM Stereo WAV</div>
+                </div>
+                <div class="song-card-actions" style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                  <span class="version-tag" id="card-version-tag">v1 Master</span>
+                  <button type="button" class="card-like-btn" id="btn-card-like-song" aria-pressed="false">
+                    ♡ Like
+                  </button>
+                  <button type="button" class="card-album-btn" id="btn-card-move-to-album">
+                    💿 Move to Album...
+                  </button>
+                  <a href="#" download="Studio_Master.wav" class="card-download-btn" id="card-download-btn" title="Download Master 48 kHz WAV">
+                    ⬇ Download WAV
+                  </a>
+                </div>
+              </div>
+
+              <!-- Master Audio Player & Waveform Deck -->
+              <div class="master-deck-container">
+                <div class="deck-top-row">
+                  <span class="deck-label">FINAL MASTER (48 kHz 16-Bit PCM Stereo)</span>
+                  <span class="deck-time" id="master-time-display">00:00 / 00:00</span>
+                </div>
+
+                <!-- Custom Styled Canvas Waveform -->
+                <div class="waveform-canvas-wrap" id="waveform-wrap">
+                  <canvas id="master-waveform-canvas" width="760" height="64" title="Click anywhere to scrub playback"></canvas>
+                  <div class="waveform-progress-bar" id="waveform-progress"></div>
+                </div>
+
+                <!-- Native HTML5 Audio Element (Driven by Custom Deck & Visible Controls) -->
+                <audio id="master-audio-player" controls preload="metadata" src="" style="width:100%; height:36px; margin:8px 0; border-radius:8px;">
+                  Your browser does not support the audio element.
+                </audio>
+
+                <!-- Deck Controls Bar -->
+                <div class="deck-controls-bar">
+                  <button type="button" class="deck-play-btn" id="btn-master-play" title="Play / Pause (Spacebar)">▶</button>
+                  <button type="button" class="deck-stop-btn" id="btn-master-stop" title="Stop &amp; Rewind">⏹</button>
+                  <div class="deck-volume-wrap">
+                    <span class="volume-icon">🔊</span>
+                    <input type="range" id="master-volume-slider" min="0" max="1" step="0.01" value="0.95" title="Master Volume" class="volume-slider">
+                  </div>
+                  <div class="deck-rate-wrap">
+                    <button type="button" class="rate-btn" id="btn-deck-solo-vocals" title="Solo vocals stem directly">🎤 Solo Vocals</button>
+                    <button type="button" class="rate-btn" id="btn-deck-revert" title="Revert to prior version">⏪ Revert</button>
+                    <button type="button" class="rate-btn" id="btn-toggle-loop" title="Toggle Loop Mode">🔁 Loop</button>
+                    <button type="button" class="rate-btn" id="btn-deck-open-audio-settings" title="Open Audio Output &amp; Microphone Settings">⚙️ Audio &amp; Mic</button>
+                  </div>
+                  <div class="deck-status-msg" id="deck-status-msg">Ready for 48 kHz playback</div>
+                </div>
+              </div>
+
+              <!-- Audio Spectral & Waveform Telemetry Pills -->
+              <div class="telemetry-dashboard">
+                <div class="telemetry-pill" title="Peak Amplitude (Target: -0.5 to -0.1 dBFS)">
+                  <span class="telemetry-label">Peak:</span>
+                  <span class="telemetry-val" id="telem-peak">-0.1 dBFS</span>
+                </div>
+                <div class="telemetry-pill" title="Root-Mean-Square Loudness (Target: -14.0 to -11.0 dBFS)">
+                  <span class="telemetry-label">RMS:</span>
+                  <span class="telemetry-val" id="telem-rms">-12.4 dBFS</span>
+                </div>
+                <div class="telemetry-pill" title="Dynamic Range Ratio (Target: > 10.0 dB)">
+                  <span class="telemetry-label">Dynamic Range:</span>
+                  <span class="telemetry-val" id="telem-dr">11.8 dB</span>
+                </div>
+                <div class="telemetry-pill" title="Clock Phase Tempo Drift (Target: < 0.05%)">
+                  <span class="telemetry-label">Tempo Drift:</span>
+                  <span class="telemetry-val" id="telem-drift">0.02%</span>
+                </div>
+                <div class="telemetry-pill zero-clip" title="Zero Digital Clipping Verified">
+                  <span class="telemetry-icon">✓</span>
+                  <span class="telemetry-val" id="telem-clipping">0 Over-Clipping</span>
+                </div>
+                <div class="telemetry-pill score" title="Ollama Multi-LLM Judge Composite Score">
+                  <span class="telemetry-label">Judge:</span>
+                  <span class="telemetry-val" id="telem-judge">9.4 / 10.0</span>
+                </div>
+                <div class="telemetry-pill" title="Stereo Phase Correlation (-1.0 out-of-phase to +1.0 mono-coherent)">
+                  <span class="telemetry-label">Phase:</span>
+                  <span class="telemetry-val" id="telem-phase">+0.92</span>
+                </div>
+              </div>
+
+              <!-- Action Callout: Ask Iteration Co-Pilot LLM -->
+              <div class="copilot-action-banner">
+                <div class="copilot-banner-left">
+                  <span class="copilot-sparkle">✨</span>
+                  <div class="copilot-banner-text">
+                    <span class="copilot-heading">Ask Fusion LLM to Assist &amp; Suggest Iterations</span>
+                    <span class="copilot-desc">Our dedicated Iteration Co-Pilot LLM (deepseek-r1 + qwen2.5) evaluates telemetry and generates targeted musical iterations.</span>
+                  </div>
+                </div>
+                <button type="button" class="btn-ask-copilot" id="btn-ask-copilot">
+                  ✨ Ask Iteration Co-Pilot
+                </button>
+              </div>
+
+              <!-- Dynamic Iteration Suggestions Drawer -->
+              <div class="copilot-suggestions-drawer hidden" id="copilot-suggestions-drawer">
+                <div class="suggestions-header">
+                  <span class="sugg-icon">💡</span>
+                  <span class="sugg-title">Recommended Next Iterations (Click to Apply):</span>
+                </div>
+                <div class="chips-flex-row" id="card-suggestion-chips">
+                  <!-- Populated dynamically via REST API -->
+                  <button type="button" class="sugg-chip" data-prompt="Boost guitar solo wah resonance and sustain in [Guitar Solo]">
+                    🔥 Boost guitar solo wah &amp; sustain in [Guitar Solo]
+                  </button>
+                  <button type="button" class="sugg-chip" data-prompt="Add syncopated Nyabinghi percussion fills in [Verse 2]">
+                    🥁 Add syncopated Nyabinghi percussion fills in [Verse 2]
+                  </button>
+                  <button type="button" class="sugg-chip" data-prompt="Elevate gospel choir call-and-response harmonies in [Chorus]">
+                    🎤 Elevate gospel choir call-and-response in [Chorus]
+                  </button>
+                  <button type="button" class="sugg-chip" data-prompt="Increase sub-bass warmth (+3dB @ 65Hz) for heavier roots weight">
+                    🔊 Increase sub-bass warmth (+3dB @ 65Hz)
+                  </button>
+                  <button type="button" class="sugg-chip" data-prompt="Speed up tempo from 76 to 80 BPM for a more driving groove">
+                    ⚡ Speed up tempo from 76 to 80 BPM
+                  </button>
+                </div>
+              </div>
+
+              <!-- Dedicated ModelFusion Text-to-Voice (TTS) Section in Active Card -->
+              <div class="card-collapsible-section" style="border-top:1px solid var(--border-subtle); padding:12px 14px; margin-top:8px; background:var(--bg-card-subtle); border-radius:12px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; flex-wrap:wrap; gap:8px;">
+                  <div style="display:flex; align-items:center; gap:8px;">
+                    <span style="font-size:14px;">🎤</span>
+                    <span style="font-size:13px; font-weight:700; color:var(--text-primary);">Synthesize &amp; Inject Text-to-Voice (TTS) Vocals</span>
+                    <span style="font-size:11px; color:#10a37f; font-weight:600;">✨ ModelFusion</span>
+                  </div>
+                  <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+                    <select id="card-tts-model-select" class="version-select" style="font-size:11.5px; padding:4px 8px;">
+                      <option value="f5-tts" selected>F5-TTS / Kokoro-82M</option>
+                      <option value="suno-bark">Suno Bark (Singing)</option>
+                      <option value="coqui-xtts">Coqui XTTS-v2</option>
+                      <option value="fish-speech">Fish-Speech-1.5</option>
+                      <option value="parler-tts">Parler-TTS Choir</option>
+                      <option value="seed-vc">Seed-VC Tenor</option>
+                      <option value="david_lead_zira_choir">David &amp; Zira Choir</option>
+                    </select>
+                    <select id="card-tts-style-select" class="version-select" style="font-size:11.5px; padding:4px 8px;">
+                      <option value="Lead Male Tenor" selected>Lead Male Tenor</option>
+                      <option value="Soulful Female Soprano">Soulful Female Soprano</option>
+                      <option value="Lead + Gospel Choir Duet">Lead + Gospel Choir Duet</option>
+                      <option value="Gritty Rock Baritone">Gritty Rock Baritone</option>
+                    </select>
+                    <button type="button" class="stem-remaster-btn" id="btn-card-synthesize-tts" style="background:#10a37f; color:#fff; font-weight:600; padding:5px 12px; font-size:12px; border-radius:6px; cursor:pointer;">
+                      🎤 Synthesize &amp; Add to Song
+                    </button>
+                  </div>
+                </div>
+                <textarea id="card-tts-text-input" class="chatgpt-nl-textarea" rows="2" style="min-height:55px; font-size:12.5px; padding:8px 10px; border-radius:8px; background:var(--bg-canvas); border:1px solid var(--border-color);" placeholder="Enter lyrics or spoken hook to synthesize directly into this song version..."></textarea>
+              </div>
+
+              <!-- Collapsible Drawer 1: 9-Channel Pro DAW Mixer, Vocal Sculptor & Master Console -->
+              <div class="card-collapsible-section">
+                <button type="button" class="section-toggle-btn" id="toggle-stems-btn" aria-expanded="true">
+                  <span class="toggle-icon">▾</span>
+                  <span class="toggle-title">🎛️ 9-Channel Pro DAW Mixer, Vocal Sculptor &amp; Mastering Console</span>
+                  <span class="toggle-badge">8 AI Stems + Live Overdub • OpenDJ FX &amp; Auto-Mix</span>
+                </button>
+
+                <div class="section-collapsible-body" id="stems-drawer-body">
+                  <div class="stems-global-actions">
+                    <button type="button" class="stem-global-btn" id="btn-play-all-stems">▶ Play Synchronized Stems</button>
+                    <button type="button" class="stem-global-btn" id="btn-stop-all-stems">⏹ Stop All Stems</button>
+                    <button type="button" class="stem-global-btn" id="btn-unmute-all">Reset Mute/Solo</button>
+                    <button type="button" class="stem-global-btn btn-accent-sep" id="btn-separate-stems">🔀 Split Stems (Source Separation)</button>
+                    <input type="file" id="input-separate-local-wav" accept=".wav,audio/wav" class="visually-hidden">
+                    <label for="input-separate-local-wav" class="stem-global-btn" role="button" tabindex="0">📂 Split Local WAV</label>
+                    <button type="button" class="stem-global-btn btn-accent-autofix" id="btn-auto-fix-mix">🩺 Auto-Fix AI Mix (Mud / Harsh / Phase / Vocals)</button>
+                    <div class="mixer-preset-wrap">
+                      <label for="mixer-preset-select" class="visually-hidden">Mixer Preset</label>
+                      <select id="mixer-preset-select" class="profile-select" title="Apply Mixer Preset">
+                        <option value="custom" selected>Mixer Preset: Custom</option>
+                        <option value="vocal_forward">Preset: Vocal Forward (+3.0 dB Lead)</option>
+                        <option value="warm_bass">Preset: Warm Tape Sub-Bass</option>
+                        <option value="club_punch">Preset: Club Punch &amp; Crisp Air</option>
+                        <option value="wide_acoustic">Preset: Wide Stereo Acoustic</option>
+                        <option value="reset_flat">Preset: Reset Flat (0 dB)</option>
+                      </select>
+                    </div>
+                    <div class="remaster-inline-wrap">
+                      <label for="mastering-profile-select" class="visually-hidden">Mastering Profile</label>
+                      <select id="mastering-profile-select" class="profile-select">
+                        <option value="StuderA800Tape1970s" selected>Profile: 1970s Studer A800 Analog Tape</option>
+                        <option value="ModernPunchyPop">Profile: Modern Radio Pop Master</option>
+                        <option value="ClubEdmSubHeavy">Profile: Club EDM Sub-Heavy Bass</option>
+                        <option value="CinematicOrchestral">Profile: Wide Cinematic Orchestral</option>
+                        <option value="AudiophileJazz">Profile: Intimate Audiophile Jazz</option>
+                      </select>
+                      <button type="button" class="stem-remaster-btn" id="btn-remaster-track">🎚️ Re-Master Track</button>
+                    </div>
+                  </div>
+
+                  <!-- Auto-Mix Spectral & Phase Diagnostics Banner -->
+                  <div id="automix-diagnostics-panel" class="automix-diagnostics-panel hidden" role="status" aria-live="polite"></div>
+
+                  <!-- Dedicated Vocal Sculpting Console (Every Aspect of Vocals) -->
+                  <fieldset class="pro-console-fieldset" id="vocal-sculpt-console">
+                    <legend class="pro-console-legend">🎤 Dedicated Vocal Sculpting Console (Pitch • Formant • Rasp • De-Esser • Choir • Ducking)</legend>
+                    <div class="pro-console-grid">
+                      <div class="pro-field">
+                        <label for="vs-archetype">Vocal Timbre Archetype</label>
+                        <select id="vs-archetype" class="profile-select">
+                          <option value="auto" selected>Auto (Match Genre/Prompt)</option>
+                          <option value="jamaican_tenor">Raspy Jamaican Male Tenor</option>
+                          <option value="soulful_rnb_soprano">Soulful R&amp;B / Pop Soprano</option>
+                          <option value="gritty_rock_baritone">Gritty Rock / Blues Baritone</option>
+                          <option value="warm_acoustic_crooner">Warm Acoustic / Jazz Crooner</option>
+                          <option value="operatic_choral">Operatic / Gospel Choral</option>
+                          <option value="rap_cadence">Crisp Hip-Hop / Rap Cadence</option>
+                        </select>
+                      </div>
+                      <label class="pro-slider-field" for="vs-pitch">
+                        <span>Pitch Shift <strong id="val-vs-pitch">0.0 st</strong></span>
+                        <input type="range" id="vs-pitch" min="-12" max="12" step="0.5" value="0">
+                      </label>
+                      <label class="pro-slider-field" for="vs-formant">
+                        <span>Formant / Timbre <strong id="val-vs-formant">0%</strong></span>
+                        <input type="range" id="vs-formant" min="-1" max="1" step="0.05" value="0">
+                      </label>
+                      <label class="pro-slider-field" for="vs-rasp">
+                        <span>Vocal Rasp / Grit <strong id="val-vs-rasp">35%</strong></span>
+                        <input type="range" id="vs-rasp" min="0" max="1" step="0.05" value="0.35">
+                      </label>
+                      <label class="pro-slider-field" for="vs-deesser">
+                        <span>De-Esser (6.8 kHz) <strong id="val-vs-deesser">3.0 dB</strong></span>
+                        <input type="range" id="vs-deesser" min="0" max="12" step="0.5" value="3.0">
+                      </label>
+                      <label class="pro-slider-field" for="vs-presence">
+                        <span>Vocal Presence (3.2k) <strong id="val-vs-presence">+2.0 dB</strong></span>
+                        <input type="range" id="vs-presence" min="-6" max="10" step="0.5" value="2.0">
+                      </label>
+                      <label class="pro-slider-field" for="vs-air">
+                        <span>Silky Vocal Air (10k) <strong id="val-vs-air">+1.2 dB</strong></span>
+                        <input type="range" id="vs-air" min="-6" max="10" step="0.5" value="1.2">
+                      </label>
+                      <label class="pro-slider-field" for="vs-comp">
+                        <span>Vocal Leveler Comp <strong id="val-vs-comp">45%</strong></span>
+                        <input type="range" id="vs-comp" min="0" max="1" step="0.05" value="0.45">
+                      </label>
+                      <label class="pro-slider-field" for="vs-harmony-lvl">
+                        <span>Backing Choir Level <strong id="val-vs-harmony-lvl">45%</strong></span>
+                        <input type="range" id="vs-harmony-lvl" min="0" max="1" step="0.05" value="0.45">
+                      </label>
+                      <label class="pro-slider-field" for="vs-harmony-spread">
+                        <span>Choir Stereo Spread <strong id="val-vs-harmony-spread">125%</strong></span>
+                        <input type="range" id="vs-harmony-spread" min="0" max="2" step="0.05" value="1.25">
+                      </label>
+                      <label class="pro-slider-field" for="vs-duck">
+                        <span>Vocal Sidechain Duck <strong id="val-vs-duck">-2.6 dB</strong></span>
+                        <input type="range" id="vs-duck" min="0" max="9" step="0.2" value="2.6">
+                      </label>
+                      <label class="pro-slider-field" for="vs-room">
+                        <span>Shared Studio Room <strong id="val-vs-room">22%</strong></span>
+                        <input type="range" id="vs-room" min="0" max="1" step="0.05" value="0.22">
+                      </label>
+                    </div>
+                  </fieldset>
+
+                  <!-- Master Bus Mastering Chain, Stereo Phase & Multi-Zone Output Routing -->
+                  <fieldset class="pro-console-fieldset" id="master-bus-console">
+                    <legend class="pro-console-legend">🎚️ Master Bus Mastering Chain, Phase Hygiene &amp; Hardware Zone Routing</legend>
+                    <div class="pro-console-grid">
+                      <label class="pro-slider-field" for="mixer-master-gain-slider">
+                        <span>Master Gain <strong id="val-mixer-master-gain">+0.0 dB</strong></span>
+                        <input type="range" id="mixer-master-gain-slider" min="-18" max="6" step="0.5" value="0">
+                      </label>
+                      <label class="pro-slider-field" for="mb-mud-cut">
+                        <span>Low-Mid Mud Cut (260Hz) <strong id="val-mb-mud-cut">-1.2 dB</strong></span>
+                        <input type="range" id="mb-mud-cut" min="-9" max="3" step="0.2" value="-1.2">
+                      </label>
+                      <label class="pro-slider-field" for="mb-harsh-tame">
+                        <span>AI Harsh Tame (6.5kHz) <strong id="val-mb-harsh-tame">-0.8 dB</strong></span>
+                        <input type="range" id="mb-harsh-tame" min="-9" max="3" step="0.2" value="-0.8">
+                      </label>
+                      <label class="pro-slider-field" for="mb-air-boost">
+                        <span>Mastering Air (12kHz) <strong id="val-mb-air-boost">+0.6 dB</strong></span>
+                        <input type="range" id="mb-air-boost" min="-6" max="6" step="0.2" value="0.6">
+                      </label>
+                      <label class="pro-slider-field" for="mb-comp-thresh">
+                        <span>Bus Glue Thresh <strong id="val-mb-comp-thresh">-12.0 dB</strong></span>
+                        <input type="range" id="mb-comp-thresh" min="-30" max="0" step="0.5" value="-12">
+                      </label>
+                      <label class="pro-slider-field" for="mb-comp-ratio">
+                        <span>Bus Glue Ratio <strong id="val-mb-comp-ratio">2.2:1</strong></span>
+                        <input type="range" id="mb-comp-ratio" min="1" max="10" step="0.2" value="2.2">
+                      </label>
+                      <label class="pro-slider-field" for="mixer-warmth-slider">
+                        <span>Studer Tape Drive <strong id="val-mixer-warmth">55%</strong></span>
+                        <input type="range" id="mixer-warmth-slider" min="0" max="1" step="0.05" value="0.55">
+                      </label>
+                      <label class="pro-slider-field" for="mb-stereo-width">
+                        <span>Master Stereo Width <strong id="val-mb-stereo-width">115%</strong></span>
+                        <input type="range" id="mb-stereo-width" min="0" max="2" step="0.05" value="1.15">
+                      </label>
+                      <label class="pro-slider-field" for="mb-sub-mono">
+                        <span>Sub-Bass Mono Lock <strong id="val-mb-sub-mono">110 Hz</strong></span>
+                        <input type="range" id="mb-sub-mono" min="20" max="250" step="5" value="110">
+                      </label>
+                      <label class="pro-slider-field" for="mb-target-lufs">
+                        <span>Target Loudness <strong id="val-mb-target-lufs">-14.0 LUFS</strong></span>
+                        <input type="range" id="mb-target-lufs" min="-24" max="-6" step="0.5" value="-14">
+                      </label>
+                      <label class="pro-slider-field" for="mb-zone-main">
+                        <span>Zone 1: Main Monitors <strong id="val-mb-zone-main">+0.0 dB</strong></span>
+                        <input type="range" id="mb-zone-main" min="-24" max="6" step="0.5" value="0">
+                      </label>
+                      <label class="pro-slider-field" for="mb-zone-cue">
+                        <span>Zone 2: Cue / Phones <strong id="val-mb-zone-cue">+0.0 dB</strong></span>
+                        <input type="range" id="mb-zone-cue" min="-24" max="6" step="0.5" value="0">
+                      </label>
+                      <label class="pro-slider-field" for="mb-zone-sub">
+                        <span>Zone 3: Booth / Sub <strong id="val-mb-zone-sub">+0.0 dB</strong></span>
+                        <input type="range" id="mb-zone-sub" min="-24" max="6" step="0.5" value="0">
+                      </label>
+                      <div class="pro-field pro-phase-box">
+                        <button type="button" class="stem-global-btn" id="btn-mb-mono-check" aria-pressed="false">🔘 Mono Sum Phase Check</button>
+                        <div class="phase-corr-meter" title="Real-time Stereo Phase Correlation (-1 to +1)">
+                          <span class="phase-corr-label">Phase Corr: <strong id="val-phase-corr">+0.92</strong></span>
+                          <div class="phase-corr-track"><div class="phase-corr-needle" id="phase-corr-needle" style="left:96%;"></div></div>
+                        </div>
+                      </div>
+                    </div>
+                  </fieldset>
+
+                  <!-- AI Mix Copilot & Non-Destructive Bounce Action Bar -->
+                  <div class="mixer-copilot-bar">
+                    <div class="mixer-copilot-actions" style="width:100%;">
+                      <label for="mix-copilot-goal-input" class="visually-hidden">Mix Goal for Gate 4 Copilot</label>
+                      <input type="text" id="mix-copilot-goal-input" class="mix-goal-input" maxlength="160" placeholder="Mix goal (e.g., Clear 280 Hz mud, push vocals +2.5 dB forward, add 3/8 dub echo, widen choir)...">
+                      <button type="button" class="btn-mix-copilot" id="btn-ask-mix-copilot">✨ AI Mix Copilot (Gate 4)</button>
+                      <button type="button" class="btn-save-mix-bounce" id="btn-save-mix-version">💾 Bounce Full 9-Ch Mix as New Version</button>
+                    </div>
+                  </div>
+                  <div id="mix-copilot-status" class="mix-copilot-status hidden" role="status" aria-live="polite"></div>
+
+                  <!-- 8 Canonical Channel Strips -->
+                  <div class="stem-tracks-grid daw-mixer-grid" id="stem-tracks-grid">
+                    <!-- Channel 1: Vocals -->
+                    <div class="stem-strip daw-channel-strip" data-stem="vocals">
+                      <div class="stem-strip-header">
+                        <div class="stem-info">
+                          <span class="stem-icon">🎤</span>
+                          <div class="stem-meta">
+                            <span class="stem-name">Lead Vocals</span>
+                            <span class="stem-type">vocals.wav • Center</span>
+                          </div>
+                        </div>
+                        <div class="stem-meter-actions">
+                          <div class="stem-vu-meter" title="Live Channel Meter"><div class="stem-vu-fill" data-vu-stem="vocals"></div></div>
+                          <button type="button" class="stem-btn solo" data-stem="vocals" aria-pressed="false" title="Solo">S</button>
+                          <button type="button" class="stem-btn mute" data-stem="vocals" aria-pressed="false" title="Mute">M</button>
+                          <button type="button" class="stem-regen-btn" data-stem="vocals" title="Regenerate lead vocals">🔄 Regen</button>
+                        </div>
+                      </div>
+                      <div class="daw-controls-grid">
+                        <label class="daw-knob-field"><span>Gain <strong class="val-gain-db" data-val-stem="vocals">0.0 dB</strong></span><input type="range" class="stem-gain-db" data-stem="vocals" min="-24" max="6" step="0.5" value="0" aria-label="Lead Vocals Gain dB"></label>
+                        <label class="daw-knob-field"><span>Pan <strong class="val-pan" data-val-pan="vocals">C</strong></span><input type="range" class="stem-pan" data-stem="vocals" min="-1" max="1" step="0.05" value="0" aria-label="Lead Vocals Pan"></label>
+                        <label class="daw-knob-field"><span>Low 100Hz <strong class="val-eq-low">0.0 dB</strong></span><input type="range" class="stem-eq-low" data-stem="vocals" min="-12" max="12" step="0.5" value="0" aria-label="Lead Vocals Low EQ"></label>
+                        <label class="daw-knob-field"><span>Mid 1kHz <strong class="val-eq-mid">0.0 dB</strong></span><input type="range" class="stem-eq-mid" data-stem="vocals" min="-12" max="12" step="0.5" value="0" aria-label="Lead Vocals Mid EQ"></label>
+                        <label class="daw-knob-field"><span>High 10kHz <strong class="val-eq-high">0.0 dB</strong></span><input type="range" class="stem-eq-high" data-stem="vocals" min="-12" max="12" step="0.5" value="0" aria-label="Lead Vocals High EQ"></label>
+                        <label class="daw-knob-field"><span>Reverb <strong class="val-reverb">20%</strong></span><input type="range" class="stem-reverb" data-stem="vocals" min="0" max="1" step="0.05" value="0.2" aria-label="Lead Vocals Reverb Send"></label>
+                      </div>
+                      <audio class="stem-audio-element" data-stem="vocals" crossorigin="anonymous" preload="none" src=""></audio>
+                    </div>
+
+                    <!-- Channel 2: Backing Harmonies -->
+                    <div class="stem-strip daw-channel-strip" data-stem="backing_harmonies">
+                      <div class="stem-strip-header">
+                        <div class="stem-info">
+                          <span class="stem-icon">🗣️</span>
+                          <div class="stem-meta">
+                            <span class="stem-name">Backing Harmonies</span>
+                            <span class="stem-type">backing_harmonies.wav • Choir Stack</span>
+                          </div>
+                        </div>
+                        <div class="stem-meter-actions">
+                          <div class="stem-vu-meter" title="Live Channel Meter"><div class="stem-vu-fill" data-vu-stem="backing_harmonies"></div></div>
+                          <button type="button" class="stem-btn solo" data-stem="backing_harmonies" aria-pressed="false" title="Solo">S</button>
+                          <button type="button" class="stem-btn mute" data-stem="backing_harmonies" aria-pressed="false" title="Mute">M</button>
+                          <button type="button" class="stem-regen-btn" data-stem="backing_harmonies" title="Regenerate backing harmonies">🔄 Regen</button>
+                        </div>
+                      </div>
+                      <div class="daw-controls-grid">
+                        <label class="daw-knob-field"><span>Gain <strong class="val-gain-db" data-val-stem="backing_harmonies">0.0 dB</strong></span><input type="range" class="stem-gain-db" data-stem="backing_harmonies" min="-24" max="6" step="0.5" value="0" aria-label="Backing Harmonies Gain dB"></label>
+                        <label class="daw-knob-field"><span>Pan <strong class="val-pan" data-val-pan="backing_harmonies">C</strong></span><input type="range" class="stem-pan" data-stem="backing_harmonies" min="-1" max="1" step="0.05" value="0" aria-label="Backing Harmonies Pan"></label>
+                        <label class="daw-knob-field"><span>Low 100Hz <strong class="val-eq-low">0.0 dB</strong></span><input type="range" class="stem-eq-low" data-stem="backing_harmonies" min="-12" max="12" step="0.5" value="0" aria-label="Backing Harmonies Low EQ"></label>
+                        <label class="daw-knob-field"><span>Mid 1kHz <strong class="val-eq-mid">0.0 dB</strong></span><input type="range" class="stem-eq-mid" data-stem="backing_harmonies" min="-12" max="12" step="0.5" value="0" aria-label="Backing Harmonies Mid EQ"></label>
+                        <label class="daw-knob-field"><span>High 10kHz <strong class="val-eq-high">0.0 dB</strong></span><input type="range" class="stem-eq-high" data-stem="backing_harmonies" min="-12" max="12" step="0.5" value="0" aria-label="Backing Harmonies High EQ"></label>
+                        <label class="daw-knob-field"><span>Reverb <strong class="val-reverb">15%</strong></span><input type="range" class="stem-reverb" data-stem="backing_harmonies" min="0" max="1" step="0.05" value="0.15" aria-label="Backing Harmonies Reverb Send"></label>
+                      </div>
+                      <audio class="stem-audio-element" data-stem="backing_harmonies" crossorigin="anonymous" preload="none" src=""></audio>
+                    </div>
+
+                    <!-- Channel 3: Drums -->
+                    <div class="stem-strip daw-channel-strip" data-stem="drums">
+                      <div class="stem-strip-header">
+                        <div class="stem-info">
+                          <span class="stem-icon">🥁</span>
+                          <div class="stem-meta">
+                            <span class="stem-name">Drums</span>
+                            <span class="stem-type">drums.wav • Kick, Snare &amp; Overheads</span>
+                          </div>
+                        </div>
+                        <div class="stem-meter-actions">
+                          <div class="stem-vu-meter" title="Live Channel Meter"><div class="stem-vu-fill" data-vu-stem="drums"></div></div>
+                          <button type="button" class="stem-btn solo" data-stem="drums" aria-pressed="false" title="Solo">S</button>
+                          <button type="button" class="stem-btn mute" data-stem="drums" aria-pressed="false" title="Mute">M</button>
+                          <button type="button" class="stem-regen-btn" data-stem="drums" title="Regenerate drum stem">🔄 Regen</button>
+                        </div>
+                      </div>
+                      <div class="daw-controls-grid">
+                        <label class="daw-knob-field"><span>Gain <strong class="val-gain-db" data-val-stem="drums">0.0 dB</strong></span><input type="range" class="stem-gain-db" data-stem="drums" min="-24" max="6" step="0.5" value="0" aria-label="Drums Gain dB"></label>
+                        <label class="daw-knob-field"><span>Pan <strong class="val-pan" data-val-pan="drums">C</strong></span><input type="range" class="stem-pan" data-stem="drums" min="-1" max="1" step="0.05" value="0" aria-label="Drums Pan"></label>
+                        <label class="daw-knob-field"><span>Low 100Hz <strong class="val-eq-low">0.0 dB</strong></span><input type="range" class="stem-eq-low" data-stem="drums" min="-12" max="12" step="0.5" value="0" aria-label="Drums Low EQ"></label>
+                        <label class="daw-knob-field"><span>Mid 1kHz <strong class="val-eq-mid">0.0 dB</strong></span><input type="range" class="stem-eq-mid" data-stem="drums" min="-12" max="12" step="0.5" value="0" aria-label="Drums Mid EQ"></label>
+                        <label class="daw-knob-field"><span>High 10kHz <strong class="val-eq-high">0.0 dB</strong></span><input type="range" class="stem-eq-high" data-stem="drums" min="-12" max="12" step="0.5" value="0" aria-label="Drums High EQ"></label>
+                        <label class="daw-knob-field"><span>Reverb <strong class="val-reverb">10%</strong></span><input type="range" class="stem-reverb" data-stem="drums" min="0" max="1" step="0.05" value="0.1" aria-label="Drums Reverb Send"></label>
+                      </div>
+                      <audio class="stem-audio-element" data-stem="drums" crossorigin="anonymous" preload="none" src=""></audio>
+                    </div>
+
+                    <!-- Channel 4: Bass -->
+                    <div class="stem-strip daw-channel-strip" data-stem="bass">
+                      <div class="stem-strip-header">
+                        <div class="stem-info">
+                          <span class="stem-icon">🔊</span>
+                          <div class="stem-meta">
+                            <span class="stem-name">Sub Bass</span>
+                            <span class="stem-type">bass.wav • 55–90 Hz Low-End Anchor</span>
+                          </div>
+                        </div>
+                        <div class="stem-meter-actions">
+                          <div class="stem-vu-meter" title="Live Channel Meter"><div class="stem-vu-fill" data-vu-stem="bass"></div></div>
+                          <button type="button" class="stem-btn solo" data-stem="bass" aria-pressed="false" title="Solo">S</button>
+                          <button type="button" class="stem-btn mute" data-stem="bass" aria-pressed="false" title="Mute">M</button>
+                          <button type="button" class="stem-regen-btn" data-stem="bass" title="Regenerate bass stem">🔄 Regen</button>
+                        </div>
+                      </div>
+                      <div class="daw-controls-grid">
+                        <label class="daw-knob-field"><span>Gain <strong class="val-gain-db" data-val-stem="bass">0.0 dB</strong></span><input type="range" class="stem-gain-db" data-stem="bass" min="-24" max="6" step="0.5" value="0" aria-label="Sub Bass Gain dB"></label>
+                        <label class="daw-knob-field"><span>Pan <strong class="val-pan" data-val-pan="bass">C</strong></span><input type="range" class="stem-pan" data-stem="bass" min="-1" max="1" step="0.05" value="0" aria-label="Sub Bass Pan"></label>
+                        <label class="daw-knob-field"><span>Low 100Hz <strong class="val-eq-low">0.0 dB</strong></span><input type="range" class="stem-eq-low" data-stem="bass" min="-12" max="12" step="0.5" value="0" aria-label="Sub Bass Low EQ"></label>
+                        <label class="daw-knob-field"><span>Mid 1kHz <strong class="val-eq-mid">0.0 dB</strong></span><input type="range" class="stem-eq-mid" data-stem="bass" min="-12" max="12" step="0.5" value="0" aria-label="Sub Bass Mid EQ"></label>
+                        <label class="daw-knob-field"><span>High 10kHz <strong class="val-eq-high">0.0 dB</strong></span><input type="range" class="stem-eq-high" data-stem="bass" min="-12" max="12" step="0.5" value="0" aria-label="Sub Bass High EQ"></label>
+                        <label class="daw-knob-field"><span>Reverb <strong class="val-reverb">5%</strong></span><input type="range" class="stem-reverb" data-stem="bass" min="0" max="1" step="0.05" value="0.05" aria-label="Sub Bass Reverb Send"></label>
+                      </div>
+                      <audio class="stem-audio-element" data-stem="bass" crossorigin="anonymous" preload="none" src=""></audio>
+                    </div>
+
+                    <!-- Channel 5: Guitar -->
+                    <div class="stem-strip daw-channel-strip" data-stem="guitar">
+                      <div class="stem-strip-header">
+                        <div class="stem-info">
+                          <span class="stem-icon">🎸</span>
+                          <div class="stem-meta">
+                            <span class="stem-name">Guitar</span>
+                            <span class="stem-type">guitar.wav • Rhythm &amp; Lead Guitar</span>
+                          </div>
+                        </div>
+                        <div class="stem-meter-actions">
+                          <div class="stem-vu-meter" title="Live Channel Meter"><div class="stem-vu-fill" data-vu-stem="guitar"></div></div>
+                          <button type="button" class="stem-btn solo" data-stem="guitar" aria-pressed="false" title="Solo">S</button>
+                          <button type="button" class="stem-btn mute" data-stem="guitar" aria-pressed="false" title="Mute">M</button>
+                          <button type="button" class="stem-regen-btn" data-stem="guitar" title="Regenerate guitar stem">🔄 Regen</button>
+                        </div>
+                      </div>
+                      <div class="daw-controls-grid">
+                        <label class="daw-knob-field"><span>Gain <strong class="val-gain-db" data-val-stem="guitar">0.0 dB</strong></span><input type="range" class="stem-gain-db" data-stem="guitar" min="-24" max="6" step="0.5" value="0" aria-label="Guitar Gain dB"></label>
+                        <label class="daw-knob-field"><span>Pan <strong class="val-pan" data-val-pan="guitar">C</strong></span><input type="range" class="stem-pan" data-stem="guitar" min="-1" max="1" step="0.05" value="0" aria-label="Guitar Pan"></label>
+                        <label class="daw-knob-field"><span>Low 100Hz <strong class="val-eq-low">0.0 dB</strong></span><input type="range" class="stem-eq-low" data-stem="guitar" min="-12" max="12" step="0.5" value="0" aria-label="Guitar Low EQ"></label>
+                        <label class="daw-knob-field"><span>Mid 1kHz <strong class="val-eq-mid">0.0 dB</strong></span><input type="range" class="stem-eq-mid" data-stem="guitar" min="-12" max="12" step="0.5" value="0" aria-label="Guitar Mid EQ"></label>
+                        <label class="daw-knob-field"><span>High 10kHz <strong class="val-eq-high">0.0 dB</strong></span><input type="range" class="stem-eq-high" data-stem="guitar" min="-12" max="12" step="0.5" value="0" aria-label="Guitar High EQ"></label>
+                        <label class="daw-knob-field"><span>Reverb <strong class="val-reverb">15%</strong></span><input type="range" class="stem-reverb" data-stem="guitar" min="0" max="1" step="0.05" value="0.15" aria-label="Guitar Reverb Send"></label>
+                      </div>
+                      <audio class="stem-audio-element" data-stem="guitar" crossorigin="anonymous" preload="none" src=""></audio>
+                    </div>
+
+                    <!-- Channel 6: Keys & Synths -->
+                    <div class="stem-strip daw-channel-strip" data-stem="keys_synths">
+                      <div class="stem-strip-header">
+                        <div class="stem-info">
+                          <span class="stem-icon">🎹</span>
+                          <div class="stem-meta">
+                            <span class="stem-name">Keys &amp; Synths</span>
+                            <span class="stem-type">keys_synths.wav • Organ, Piano &amp; Pads</span>
+                          </div>
+                        </div>
+                        <div class="stem-meter-actions">
+                          <div class="stem-vu-meter" title="Live Channel Meter"><div class="stem-vu-fill" data-vu-stem="keys_synths"></div></div>
+                          <button type="button" class="stem-btn solo" data-stem="keys_synths" aria-pressed="false" title="Solo">S</button>
+                          <button type="button" class="stem-btn mute" data-stem="keys_synths" aria-pressed="false" title="Mute">M</button>
+                          <button type="button" class="stem-regen-btn" data-stem="keys_synths" title="Regenerate keys and synths stem">🔄 Regen</button>
+                        </div>
+                      </div>
+                      <div class="daw-controls-grid">
+                        <label class="daw-knob-field"><span>Gain <strong class="val-gain-db" data-val-stem="keys_synths">0.0 dB</strong></span><input type="range" class="stem-gain-db" data-stem="keys_synths" min="-24" max="6" step="0.5" value="0" aria-label="Keys and Synths Gain dB"></label>
+                        <label class="daw-knob-field"><span>Pan <strong class="val-pan" data-val-pan="keys_synths">C</strong></span><input type="range" class="stem-pan" data-stem="keys_synths" min="-1" max="1" step="0.05" value="0" aria-label="Keys and Synths Pan"></label>
+                        <label class="daw-knob-field"><span>Low 100Hz <strong class="val-eq-low">0.0 dB</strong></span><input type="range" class="stem-eq-low" data-stem="keys_synths" min="-12" max="12" step="0.5" value="0" aria-label="Keys and Synths Low EQ"></label>
+                        <label class="daw-knob-field"><span>Mid 1kHz <strong class="val-eq-mid">0.0 dB</strong></span><input type="range" class="stem-eq-mid" data-stem="keys_synths" min="-12" max="12" step="0.5" value="0" aria-label="Keys and Synths Mid EQ"></label>
+                        <label class="daw-knob-field"><span>High 10kHz <strong class="val-eq-high">0.0 dB</strong></span><input type="range" class="stem-eq-high" data-stem="keys_synths" min="-12" max="12" step="0.5" value="0" aria-label="Keys and Synths High EQ"></label>
+                        <label class="daw-knob-field"><span>Reverb <strong class="val-reverb">15%</strong></span><input type="range" class="stem-reverb" data-stem="keys_synths" min="0" max="1" step="0.05" value="0.15" aria-label="Keys and Synths Reverb Send"></label>
+                      </div>
+                      <audio class="stem-audio-element" data-stem="keys_synths" crossorigin="anonymous" preload="none" src=""></audio>
+                    </div>
+
+                    <!-- Channel 7: Percussion & Fills -->
+                    <div class="stem-strip daw-channel-strip" data-stem="percussion_fills">
+                      <div class="stem-strip-header">
+                        <div class="stem-info">
+                          <span class="stem-icon">🪘</span>
+                          <div class="stem-meta">
+                            <span class="stem-name">Percussion &amp; Fills</span>
+                            <span class="stem-type">percussion_fills.wav • Hand Drums &amp; Fills</span>
+                          </div>
+                        </div>
+                        <div class="stem-meter-actions">
+                          <div class="stem-vu-meter" title="Live Channel Meter"><div class="stem-vu-fill" data-vu-stem="percussion_fills"></div></div>
+                          <button type="button" class="stem-btn solo" data-stem="percussion_fills" aria-pressed="false" title="Solo">S</button>
+                          <button type="button" class="stem-btn mute" data-stem="percussion_fills" aria-pressed="false" title="Mute">M</button>
+                          <button type="button" class="stem-regen-btn" data-stem="percussion_fills" title="Regenerate percussion fills">🔄 Regen</button>
+                        </div>
+                      </div>
+                      <div class="daw-controls-grid">
+                        <label class="daw-knob-field"><span>Gain <strong class="val-gain-db" data-val-stem="percussion_fills">0.0 dB</strong></span><input type="range" class="stem-gain-db" data-stem="percussion_fills" min="-24" max="6" step="0.5" value="0" aria-label="Percussion Fills Gain dB"></label>
+                        <label class="daw-knob-field"><span>Pan <strong class="val-pan" data-val-pan="percussion_fills">C</strong></span><input type="range" class="stem-pan" data-stem="percussion_fills" min="-1" max="1" step="0.05" value="0" aria-label="Percussion Fills Pan"></label>
+                        <label class="daw-knob-field"><span>Low 100Hz <strong class="val-eq-low">0.0 dB</strong></span><input type="range" class="stem-eq-low" data-stem="percussion_fills" min="-12" max="12" step="0.5" value="0" aria-label="Percussion Fills Low EQ"></label>
+                        <label class="daw-knob-field"><span>Mid 1kHz <strong class="val-eq-mid">0.0 dB</strong></span><input type="range" class="stem-eq-mid" data-stem="percussion_fills" min="-12" max="12" step="0.5" value="0" aria-label="Percussion Fills Mid EQ"></label>
+                        <label class="daw-knob-field"><span>High 10kHz <strong class="val-eq-high">0.0 dB</strong></span><input type="range" class="stem-eq-high" data-stem="percussion_fills" min="-12" max="12" step="0.5" value="0" aria-label="Percussion Fills High EQ"></label>
+                        <label class="daw-knob-field"><span>Reverb <strong class="val-reverb">12%</strong></span><input type="range" class="stem-reverb" data-stem="percussion_fills" min="0" max="1" step="0.05" value="0.12" aria-label="Percussion Fills Reverb Send"></label>
+                      </div>
+                      <audio class="stem-audio-element" data-stem="percussion_fills" crossorigin="anonymous" preload="none" src=""></audio>
+                    </div>
+
+                    <!-- Channel 8: Ambience & FX -->
+                    <div class="stem-strip daw-channel-strip" data-stem="ambience_fx">
+                      <div class="stem-strip-header">
+                        <div class="stem-info">
+                          <span class="stem-icon">🌊</span>
+                          <div class="stem-meta">
+                            <span class="stem-name">Ambience &amp; FX</span>
+                            <span class="stem-type">ambience_fx.wav • Stereo Width &amp; Tape Room</span>
+                          </div>
+                        </div>
+                        <div class="stem-meter-actions">
+                          <div class="stem-vu-meter" title="Live Channel Meter"><div class="stem-vu-fill" data-vu-stem="ambience_fx"></div></div>
+                          <button type="button" class="stem-btn solo" data-stem="ambience_fx" aria-pressed="false" title="Solo">S</button>
+                          <button type="button" class="stem-btn mute" data-stem="ambience_fx" aria-pressed="false" title="Mute">M</button>
+                          <button type="button" class="stem-regen-btn" data-stem="ambience_fx" title="Regenerate ambience and FX stem">🔄 Regen</button>
+                        </div>
+                      </div>
+                      <div class="daw-controls-grid">
+                        <label class="daw-knob-field"><span>Gain <strong class="val-gain-db" data-val-stem="ambience_fx">0.0 dB</strong></span><input type="range" class="stem-gain-db" data-stem="ambience_fx" min="-24" max="6" step="0.5" value="0" aria-label="Ambience and FX Gain dB"></label>
+                        <label class="daw-knob-field"><span>Pan <strong class="val-pan" data-val-pan="ambience_fx">C</strong></span><input type="range" class="stem-pan" data-stem="ambience_fx" min="-1" max="1" step="0.05" value="0" aria-label="Ambience and FX Pan"></label>
+                        <label class="daw-knob-field"><span>Low 100Hz <strong class="val-eq-low">0.0 dB</strong></span><input type="range" class="stem-eq-low" data-stem="ambience_fx" min="-12" max="12" step="0.5" value="0" aria-label="Ambience and FX Low EQ"></label>
+                        <label class="daw-knob-field"><span>Mid 1kHz <strong class="val-eq-mid">0.0 dB</strong></span><input type="range" class="stem-eq-mid" data-stem="ambience_fx" min="-12" max="12" step="0.5" value="0" aria-label="Ambience and FX Mid EQ"></label>
+                        <label class="daw-knob-field"><span>High 10kHz <strong class="val-eq-high">0.0 dB</strong></span><input type="range" class="stem-eq-high" data-stem="ambience_fx" min="-12" max="12" step="0.5" value="0" aria-label="Ambience and FX High EQ"></label>
+                        <label class="daw-knob-field"><span>Reverb <strong class="val-reverb">25%</strong></span><input type="range" class="stem-reverb" data-stem="ambience_fx" min="0" max="1" step="0.05" value="0.25" aria-label="Ambience and FX Reverb Send"></label>
+                      </div>
+                      <audio class="stem-audio-element" data-stem="ambience_fx" crossorigin="anonymous" preload="none" src=""></audio>
+                    </div>
+
+                    <!-- Channel 9: Live Human Recording / Overdub Blend -->
+                    <div class="stem-strip daw-channel-strip live-overdub-strip" data-stem="live_recording">
+                      <div class="stem-strip-header">
+                        <div class="stem-info">
+                          <span class="stem-icon">🎙️</span>
+                          <div class="stem-meta">
+                            <span class="stem-name">Live Human Recording</span>
+                            <span class="stem-type" id="live-rec-status-text">live_recording.wav • Record Mic or Upload Live Stem</span>
+                          </div>
+                        </div>
+                        <div class="stem-meter-actions">
+                          <div class="stem-vu-meter" title="Live Channel Meter"><div class="stem-vu-fill" data-vu-stem="live_recording"></div></div>
+                          <button type="button" class="stem-btn solo" data-stem="live_recording" aria-pressed="false" title="Solo">S</button>
+                          <button type="button" class="stem-btn mute" data-stem="live_recording" aria-pressed="false" title="Mute">M</button>
+                          <button type="button" class="stem-regen-btn btn-record-live" id="btn-record-live-overdub" aria-pressed="false">⏺ Rec Mic</button>
+                          <input type="file" id="input-live-overdub-wav" accept=".wav,audio/*" class="visually-hidden">
+                          <label for="input-live-overdub-wav" class="stem-regen-btn" role="button" tabindex="0">📂 Upload</label>
+                        </div>
+                      </div>
+                      <div class="daw-controls-grid">
+                        <label class="daw-knob-field"><span>Gain <strong class="val-gain-db" data-val-stem="live_recording">+0.5 dB</strong></span><input type="range" class="stem-gain-db" data-stem="live_recording" min="-24" max="6" step="0.5" value="0.5" aria-label="Live Recording Gain dB"></label>
+                        <label class="daw-knob-field"><span>Pan <strong class="val-pan" data-val-pan="live_recording">C</strong></span><input type="range" class="stem-pan" data-stem="live_recording" min="-1" max="1" step="0.05" value="0" aria-label="Live Recording Pan"></label>
+                        <label class="daw-knob-field"><span>Low 100Hz <strong class="val-eq-low">0.0 dB</strong></span><input type="range" class="stem-eq-low" data-stem="live_recording" min="-12" max="12" step="0.5" value="0" aria-label="Live Recording Low EQ"></label>
+                        <label class="daw-knob-field"><span>Mid 1kHz <strong class="val-eq-mid">0.0 dB</strong></span><input type="range" class="stem-eq-mid" data-stem="live_recording" min="-12" max="12" step="0.5" value="0" aria-label="Live Recording Mid EQ"></label>
+                        <label class="daw-knob-field"><span>High 10kHz <strong class="val-eq-high">0.0 dB</strong></span><input type="range" class="stem-eq-high" data-stem="live_recording" min="-12" max="12" step="0.5" value="0" aria-label="Live Recording High EQ"></label>
+                        <label class="daw-knob-field"><span>Reverb <strong class="val-reverb">16%</strong></span><input type="range" class="stem-reverb" data-stem="live_recording" min="0" max="1" step="0.05" value="0.16" aria-label="Live Recording Reverb Send"></label>
+                      </div>
+                      <audio class="stem-audio-element" data-stem="live_recording" crossorigin="anonymous" preload="none" src=""></audio>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Collapsible Drawer: OpenDJ-Inspired Dual-Deck A/B Performance & Mix-Compare Console -->
+              <div class="card-collapsible-section" id="opendj-section">
+                <button type="button" class="section-toggle-btn" id="toggle-opendj-btn" aria-expanded="false">
+                  <span class="toggle-icon">▸</span>
+                  <span class="toggle-title">🎧 OpenDJ Dual-Deck A/B Mixing, Crossfader &amp; Performance Console</span>
+                  <span class="toggle-badge">Dual Decks • Key Lock • Hot Cues • Loops • Instant Stem Kills</span>
+                </button>
+                <div class="section-collapsible-body collapsed" id="opendj-drawer-body">
+                  <div class="opendj-grid">
+                    <!-- DECK A -->
+                    <div class="opendj-deck" id="opendj-deck-a" data-deck="A">
+                      <div class="opendj-deck-header">
+                        <span class="opendj-deck-badge deck-a">DECK A</span>
+                        <label for="opendj-select-a" class="visually-hidden">Load Track into Deck A</label>
+                        <select id="opendj-select-a" class="profile-select opendj-track-select"></select>
+                        <span class="opendj-bpm-readout" id="opendj-bpm-a">120.0 BPM</span>
+                      </div>
+                      <canvas id="opendj-wave-a" class="opendj-wave-canvas" width="420" height="56" title="Click to seek Deck A"></canvas>
+                      <div class="opendj-transport-row">
+                        <button type="button" class="stem-global-btn opendj-play-btn" data-deck="A">▶ Play A</button>
+                        <button type="button" class="stem-global-btn opendj-sync-btn" data-deck="A">⚡ Sync A→B</button>
+                        <button type="button" class="stem-global-btn opendj-keylock-btn active" data-deck="A" aria-pressed="true">🔒 Key Lock</button>
+                        <span class="opendj-time" id="opendj-time-a">00:00</span>
+                      </div>
+                      <div class="opendj-slider-row">
+                        <label class="pro-slider-field" for="opendj-tempo-a">
+                          <span>Tempo / Pitch <strong id="val-opendj-tempo-a">0.0%</strong></span>
+                          <input type="range" id="opendj-tempo-a" min="-16" max="16" step="0.2" value="0">
+                        </label>
+                        <label class="pro-slider-field" for="opendj-filter-a">
+                          <span>Color Filter (LPF/HPF) <strong id="val-opendj-filter-a">Flat</strong></span>
+                          <input type="range" id="opendj-filter-a" min="-1" max="1" step="0.02" value="0">
+                        </label>
+                      </div>
+                      <div class="opendj-pads-row">
+                        <span class="opendj-mini-label">Hot Cues:</span>
+                        <button type="button" class="opendj-cue-pad" data-deck="A" data-cue="0">Cue 1</button>
+                        <button type="button" class="opendj-cue-pad" data-deck="A" data-cue="1">Cue 2</button>
+                        <button type="button" class="opendj-cue-pad" data-deck="A" data-cue="2">Cue 3</button>
+                        <button type="button" class="opendj-cue-pad" data-deck="A" data-cue="3">Cue 4</button>
+                        <button type="button" class="opendj-cue-clear" data-deck="A" title="Clear Hot Cues on Deck A">✕</button>
+                      </div>
+                      <div class="opendj-pads-row">
+                        <span class="opendj-mini-label">Beat Loop:</span>
+                        <button type="button" class="opendj-loop-btn active" data-deck="A" data-bars="0">Off</button>
+                        <button type="button" class="opendj-loop-btn" data-deck="A" data-bars="0.5">1/2</button>
+                        <button type="button" class="opendj-loop-btn" data-deck="A" data-bars="1">1</button>
+                        <button type="button" class="opendj-loop-btn" data-deck="A" data-bars="2">2</button>
+                        <button type="button" class="opendj-loop-btn" data-deck="A" data-bars="4">4</button>
+                        <button type="button" class="opendj-loop-btn" data-deck="A" data-bars="8">8</button>
+                      </div>
+                      <div class="opendj-pads-row">
+                        <span class="opendj-mini-label">Stem Kill:</span>
+                        <button type="button" class="opendj-kill-btn" data-deck="A" data-kill="vocals" aria-pressed="false">🎤 Vocals</button>
+                        <button type="button" class="opendj-kill-btn" data-deck="A" data-kill="drums" aria-pressed="false">🥁 Drums</button>
+                        <button type="button" class="opendj-kill-btn" data-deck="A" data-kill="bass" aria-pressed="false">🔊 Bass</button>
+                        <button type="button" class="opendj-kill-btn" data-deck="A" data-kill="melodic" aria-pressed="false">🎸 Melodic</button>
+                      </div>
+                      <audio id="opendj-audio-a" crossorigin="anonymous" preload="metadata" src=""></audio>
+                    </div>
+
+                    <!-- CENTER MIXER & CROSSFADER -->
+                    <div class="opendj-center-mixer">
+                      <div class="opendj-center-title">A / B CROSSFADER</div>
+                      <label for="opendj-crossfader" class="visually-hidden">Deck A to Deck B Crossfader</label>
+                      <input type="range" id="opendj-crossfader" min="-1" max="1" step="0.01" value="-1" class="opendj-xfader-input">
+                      <div class="opendj-xfader-labels">
+                        <span>A (100%)</span>
+                        <strong id="val-opendj-xfader">Deck A</strong>
+                        <span>B (100%)</span>
+                      </div>
+                      <div class="pro-field" style="width:100%;">
+                        <label for="opendj-xfader-curve">Crossfade Curve</label>
+                        <select id="opendj-xfader-curve" class="profile-select">
+                          <option value="equal_power" selected>Equal-Power Sine (Smooth)</option>
+                          <option value="linear">Linear Blend</option>
+                          <option value="cut">Fast DJ Scratch Cut</option>
+                        </select>
+                      </div>
+                      <label class="pro-slider-field" for="opendj-master-fx" style="width:100%;">
+                        <span>Beat-Locked Dub Echo <strong id="val-opendj-master-fx">0%</strong></span>
+                        <input type="range" id="opendj-master-fx" min="0" max="0.85" step="0.05" value="0">
+                      </label>
+                      <button type="button" class="stem-global-btn" id="btn-opendj-load-ab" style="width:100%;">🔄 Load Active v1 (A) vs Latest (B)</button>
+                      <div id="opendj-status" class="opendj-status" role="status" aria-live="polite">Load any 2 songs or versions to A/B mix, beat-sync, loop, and crossfade live.</div>
+                    </div>
+
+                    <!-- DECK B -->
+                    <div class="opendj-deck" id="opendj-deck-b" data-deck="B">
+                      <div class="opendj-deck-header">
+                        <span class="opendj-deck-badge deck-b">DECK B</span>
+                        <label for="opendj-select-b" class="visually-hidden">Load Track into Deck B</label>
+                        <select id="opendj-select-b" class="profile-select opendj-track-select"></select>
+                        <span class="opendj-bpm-readout" id="opendj-bpm-b">120.0 BPM</span>
+                      </div>
+                      <canvas id="opendj-wave-b" class="opendj-wave-canvas" width="420" height="56" title="Click to seek Deck B"></canvas>
+                      <div class="opendj-transport-row">
+                        <button type="button" class="stem-global-btn opendj-play-btn" data-deck="B">▶ Play B</button>
+                        <button type="button" class="stem-global-btn opendj-sync-btn" data-deck="B">⚡ Sync B→A</button>
+                        <button type="button" class="stem-global-btn opendj-keylock-btn active" data-deck="B" aria-pressed="true">🔒 Key Lock</button>
+                        <span class="opendj-time" id="opendj-time-b">00:00</span>
+                      </div>
+                      <div class="opendj-slider-row">
+                        <label class="pro-slider-field" for="opendj-tempo-b">
+                          <span>Tempo / Pitch <strong id="val-opendj-tempo-b">0.0%</strong></span>
+                          <input type="range" id="opendj-tempo-b" min="-16" max="16" step="0.2" value="0">
+                        </label>
+                        <label class="pro-slider-field" for="opendj-filter-b">
+                          <span>Color Filter (LPF/HPF) <strong id="val-opendj-filter-b">Flat</strong></span>
+                          <input type="range" id="opendj-filter-b" min="-1" max="1" step="0.02" value="0">
+                        </label>
+                      </div>
+                      <div class="opendj-pads-row">
+                        <span class="opendj-mini-label">Hot Cues:</span>
+                        <button type="button" class="opendj-cue-pad" data-deck="B" data-cue="0">Cue 1</button>
+                        <button type="button" class="opendj-cue-pad" data-deck="B" data-cue="1">Cue 2</button>
+                        <button type="button" class="opendj-cue-pad" data-deck="B" data-cue="2">Cue 3</button>
+                        <button type="button" class="opendj-cue-pad" data-deck="B" data-cue="3">Cue 4</button>
+                        <button type="button" class="opendj-cue-clear" data-deck="B" title="Clear Hot Cues on Deck B">✕</button>
+                      </div>
+                      <div class="opendj-pads-row">
+                        <span class="opendj-mini-label">Beat Loop:</span>
+                        <button type="button" class="opendj-loop-btn active" data-deck="B" data-bars="0">Off</button>
+                        <button type="button" class="opendj-loop-btn" data-deck="B" data-bars="0.5">1/2</button>
+                        <button type="button" class="opendj-loop-btn" data-deck="B" data-bars="1">1</button>
+                        <button type="button" class="opendj-loop-btn" data-deck="B" data-bars="2">2</button>
+                        <button type="button" class="opendj-loop-btn" data-deck="B" data-bars="4">4</button>
+                        <button type="button" class="opendj-loop-btn" data-deck="B" data-bars="8">8</button>
+                      </div>
+                      <div class="opendj-pads-row">
+                        <span class="opendj-mini-label">Stem Kill:</span>
+                        <button type="button" class="opendj-kill-btn" data-deck="B" data-kill="vocals" aria-pressed="false">🎤 Vocals</button>
+                        <button type="button" class="opendj-kill-btn" data-deck="B" data-kill="drums" aria-pressed="false">🥁 Drums</button>
+                        <button type="button" class="opendj-kill-btn" data-deck="B" data-kill="bass" aria-pressed="false">🔊 Bass</button>
+                        <button type="button" class="opendj-kill-btn" data-deck="B" data-kill="melodic" aria-pressed="false">🎸 Melodic</button>
+                      </div>
+                      <audio id="opendj-audio-b" crossorigin="anonymous" preload="metadata" src=""></audio>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Collapsible Drawer: Nimble 5-Gate Decision Model Audit -->
+              <div class="card-collapsible-section">
+                <button type="button" class="section-toggle-btn" id="toggle-decision-audit-btn" aria-expanded="false">
+                  <span class="toggle-icon">▸</span>
+                  <span class="toggle-title">🧠 Nimble Decision Engine Audit (Gates 1–5)</span>
+                  <span class="toggle-badge" id="decision-audit-badge">Ready (Local Tier)</span>
+                </button>
+                <div class="section-collapsible-body collapsed" id="decision-audit-drawer-body">
+                  <div class="decision-audit-toolbar">
+                    <div id="nimble-engine-status-box" class="nimble-engine-status-box" role="status" aria-live="polite">
+                      Checking local Nimble Decision Engine tiers...
+                    </div>
+                    <button type="button" class="stem-global-btn" id="btn-refresh-decision-status">🔄 Refresh Engine Health</button>
+                  </div>
+                  <div id="decision-audit-list" class="decision-audit-list">
+                    <div class="sidebar-albums-empty">Generate a track or run Gate 4 AI Mix Copilot to inspect typed per-gate decision choices, confidence scores, and rationales.</div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Collapsible Drawer 2: Lyrics & Arrangement Sections (Expanded by Default) -->
+              <div class="card-collapsible-section">
+                <button type="button" class="section-toggle-btn" id="toggle-lyrics-btn" aria-expanded="true">
+                  <span class="toggle-icon">▾</span>
+                  <span class="toggle-title">📜 Lyrics &amp; Structural Arrangement Sections</span>
+                  <span class="toggle-badge">8 Bracketed Tags Verified</span>
+                </button>
+
+                <div class="section-collapsible-body" id="lyrics-drawer-body">
+                  <div class="lyrics-tabs-bar">
+                    <button type="button" class="tab-btn active" data-tab="lyrics-formatted">Formatted Lyrics</button>
+                    <button type="button" class="tab-btn" data-tab="lyrics-yue">YuE genre.txt &amp; lyrics.txt</button>
+                    <button type="button" class="tab-edit-toggle" id="btn-edit-lyrics">✏️ Edit Lyrics Directly</button>
+                  </div>
+
+                  <!-- Formatted Structural Lyrics View -->
+                  <div class="lyrics-pane active" id="pane-lyrics-formatted">
+                    <div class="lyrics-section-card" data-section="intro">
+                      <span class="section-bracket-tag">[Intro]</span>
+                      <p class="section-lines">(Continuous hypnotic fingerpicked steel-string acoustic guitar riff with bright hammer-ons and warm open A Major chords at 104 BPM, supported by deep fingerstyle fretless bass)<br>Pack the old suitcase by the kitchen door, city lights fading on the fourth-story floor.</p>
+                    </div>
+                    <div class="lyrics-section-card" data-section="verse1">
+                      <span class="section-bracket-tag">[Verse 1]</span>
+                      <p class="section-lines">Got a ticket in my coat and a dollar in my hand,<br>Tracing every highway line across this restless land.<br>You said keep the promise burning when the night gets cold,<br>Every mile we travel is a story being told.</p>
+                    </div>
+                    <div class="lyrics-section-card" data-section="chorus">
+                      <span class="section-bracket-tag">[Chorus]</span>
+                      <p class="section-lines">One love shining through the canyon rain! (Harmony: Shining through the rain!)<br>Carried on the rhythm of a midnight westbound train!<br>From the wooden porch steps to the California sea,<br>One love shining over you and me!</p>
+                    </div>
+                    <div class="lyrics-section-card" data-section="interlude">
+                      <span class="section-bracket-tag">[Instrumental Interlude]</span>
+                      <p class="section-lines">(Tight dry studio drum kit with crisp cross-stick rimshot, brushed snare swells, and driving 16th-note hi-hat accents)</p>
+                    </div>
+                    <div class="lyrics-section-card" data-section="verse2">
+                      <span class="section-bracket-tag">[Verse 2]</span>
+                      <p class="section-lines">Dashboard glowing amber as the border towns roll by,<br>Dawn is breaking crimson on the edge of the sky.<br>We built our shelter out of honesty and grace,<br>Found a quiet harbor in this wide-open space.</p>
+                    </div>
+                    <div class="lyrics-section-card" data-section="bridge">
+                      <span class="section-bracket-tag">[Bridge]</span>
+                      <p class="section-lines">(Yearning pedal steel guitar swells bloom softly into a 16-bar melodic, woody acoustic slide guitar solo capturing longing and motion)<br>Hear the slide guitar crying down the open line,<br>Every crossroads leading back to yours and mine!</p>
+                    </div>
+                    <div class="lyrics-section-card" data-section="solo">
+                      <span class="section-bracket-tag">[Guitar Solo]</span>
+                      <p class="section-lines">(16-bar melodic woody acoustic slide guitar solo with expressive bottleneck glissandos, warm open-string resonance, and Wurlitzer harmonic blooms)</p>
+                    </div>
+                    <div class="lyrics-section-card" data-section="outro">
+                      <span class="section-bracket-tag">[Outro]</span>
+                      <p class="section-lines">One love shining, roll on down the line,<br>Acoustic strings and tender souls forever intertwined.<br>(Intimate dual harmony call-and-response swells gently over the looping fingerpicked steel-string acoustic riff and warm 1988 LA Studer A800 tape fade)</p>
+                    </div>
+                  </div>
+
+                  <!-- Editable Lyrics Textarea (Toggled by "Edit Lyrics") -->
+                  <div class="lyrics-edit-wrapper hidden" id="lyrics-edit-wrapper">
+                    <textarea id="lyrics-raw-textarea" class="lyrics-textarea" rows="16" spellcheck="false" title="Edit lyrics with structural bracketed tags"></textarea>
+                    <div class="lyrics-edit-actions">
+                      <button type="button" class="btn-save-lyrics" id="btn-save-lyrics">💾 Save &amp; Apply to State</button>
+                      <button type="button" class="btn-cancel-lyrics" id="btn-cancel-lyrics">Cancel</button>
+                    </div>
+                  </div>
+
+                  <!-- YuE Tag & Raw Output Tab -->
+                  <div class="lyrics-pane" id="pane-lyrics-yue">
+                    <div class="yue-box">
+                      <div class="yue-box-title">YuE genre.txt Style Tags:</div>
+                      <pre class="code-preview" id="yue-genre-preview">1977 roots reggae, one-drop drumming, soulful raspy jamaican male tenor, 76 bpm, a major, psychedelic blues-rock electric guitar, nyabinghi percussion, warm analog tape, gospel choir</pre>
+                    </div>
+                    <div class="yue-box">
+                      <div class="yue-box-title">YuE lyrics.txt (Sanitized):</div>
+                      <pre class="code-preview" id="yue-lyrics-preview">[Intro]
+(Deep bassline walks in, hypnotic one drop kick and rimshot on the three)
+Yeah, man... Hear the calling of the drum...
+
+[Verse 1]
+Sun rises over Zion hill, burning through the morning haze
+Brothers and sisters walking proud through the darkest maze
+
+[Chorus]
+One love, one heart, one universal destiny!
+Feel the sacred rhythm calling you and calling me!
+
+[Outro]
+One love... One heart... Forever.</pre>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Collapsible Drawer 3: 6-Node LangGraph Trace Visualizer -->
+              <div class="card-collapsible-section">
+                <button type="button" class="section-toggle-btn" id="toggle-trace-btn" aria-expanded="false">
+                  <span class="toggle-icon">▸</span>
+                  <span class="toggle-title">🕸️ 6-Node LangGraph Pipeline Trace</span>
+                  <span class="toggle-badge">All 6 Nodes Completed (0 Retries)</span>
+                </button>
+
+                <div class="section-collapsible-body collapsed" id="trace-drawer-body">
+                  <div class="langgraph-stepper">
+                    <!-- Node 1 -->
+                    <div class="step-card completed">
+                      <div class="step-number">1</div>
+                      <div class="step-details">
+                        <div class="step-name">Ollama Producer Panel</div>
+                        <div class="step-desc">Refined style prompt &amp; validated 8 structural lyric tags via local Ollama models.</div>
+                        <div class="step-time">0.34s • Models: flint + glm4 + qwen2.5</div>
+                      </div>
+                      <span class="step-check">✓</span>
+                    </div>
+
+                    <!-- Node 2 -->
+                    <div class="step-card completed">
+                      <div class="step-number">2</div>
+                      <div class="step-details">
+                        <div class="step-name">Groove &amp; YuE Synthesis</div>
+                        <div class="step-desc">Stage 1 one-drop groove (`draft_groove.wav`) + Stage 2 vocal/instrumental separation.</div>
+                        <div class="step-time">0.78s • Pure-Rust 48kHz / ACE-Step</div>
+                      </div>
+                      <span class="step-check">✓</span>
+                    </div>
+
+                    <!-- Node 3 -->
+                    <div class="step-card completed">
+                      <div class="step-number">3</div>
+                      <div class="step-details">
+                        <div class="step-name">Vocal Timbre Fusion</div>
+                        <div class="step-desc">Applied pure-Rust Jamaican raspy male tenor formant filter &amp; pitch lock.</div>
+                        <div class="step-time">0.45s • Formant Shift +0.0, Rasp 85%</div>
+                      </div>
+                      <span class="step-check">✓</span>
+                    </div>
+
+                    <!-- Node 4 -->
+                    <div class="step-card completed">
+                      <div class="step-number">4</div>
+                      <div class="step-details">
+                        <div class="step-name">Virtuoso Stem Inpainting</div>
+                        <div class="step-desc">Demucs 4-stem split + 16-bar wah guitar solo &amp; nyabinghi fill sample-accurate crossfading.</div>
+                        <div class="step-time">0.62s • Karplus-Strong Wah + Drum Rolls</div>
+                      </div>
+                      <span class="step-check">✓</span>
+                    </div>
+
+                    <!-- Node 5 -->
+                    <div class="step-card completed">
+                      <div class="step-number">5</div>
+                      <div class="step-details">
+                        <div class="step-name">DSP &amp; Judge Gate</div>
+                        <div class="step-desc">Verified 0 digital clipping, proper vocal headroom (-12.4 dBFS), and Judge score &gt;= 7.0.</div>
+                        <div class="step-time">0.12s • Composite Score: 9.4/10</div>
+                      </div>
+                      <span class="step-check">✓</span>
+                    </div>
+
+                    <!-- Node 6 -->
+                    <div class="step-card completed">
+                      <div class="step-number">6</div>
+                      <div class="step-details">
+                        <div class="step-name">48 kHz Analog Mastering</div>
+                        <div class="step-desc">1970s analog tape saturation (tanh curve), 65Hz sub-bass warmth, Matchering 2.0 EQ profile.</div>
+                        <div class="step-time">0.58s • Output: final_master.wav</div>
+                      </div>
+                      <span class="step-check">✓</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+            </div> <!-- /song-card -->
+          </div> <!-- /assistant-bubble -->
+
+        </div> <!-- /chat-messages -->
+      </div> <!-- /chatgpt-viewport -->
+
+      <!-- ============================================================ -->
+      <!-- PINNED BOTTOM FLOATING INPUT CAPSULE & GRANULAR SLIDERS      -->
+      <!-- ============================================================ -->
+      <div class="floating-input-capsule-wrapper" id="capsule-wrapper">
+
+        <!-- Suggestion Chips Banner (Populated by Iteration Co-Pilot) -->
+        <div class="capsule-chips-bar" id="capsule-chips-bar">
+          <span class="chips-prompt-label">✨ Iteration Co-Pilot Suggestions:</span>
+          <div class="chips-scroll-row" id="capsule-suggestion-chips">
+            <button type="button" class="copilot-chip" data-prompt="Make the guitar solo fiery with deeper wah and sustain">
+              🔥 Deeper wah on guitar solo
+            </button>
+            <button type="button" class="copilot-chip" data-prompt="Boost sub-bass tape warmth by +3dB at 65Hz">
+              🔊 Boost sub-bass warmth (+3dB)
+            </button>
+            <button type="button" class="copilot-chip" data-prompt="Speed up tempo from 76 to 80 BPM">
+              ⚡ Speed up to 80 BPM
+            </button>
+            <button type="button" class="copilot-chip" data-prompt="Add syncopated Nyabinghi percussion fills in Verse 2">
+              🪘 Nyabinghi fills in Verse 2
+            </button>
+          </div>
+        </div>
+
+        <!-- The Capsule Bar -->
+        <div class="floating-input-capsule" id="floating-capsule">
+          <!-- Iteration / New Song Mode Toggle Pill -->
+          <button type="button" class="capsule-mode-pill iterate" id="btn-capsule-mode" title="Toggle between Iterating active song or creating a New Song">
+            <span class="mode-icon" id="mode-pill-icon">✨</span>
+            <span class="mode-text" id="mode-pill-text">Iterate v1</span>
+          </button>
+
+          <!-- Genre Quick Dropdown -->
+          <label for="capsule-genre-select" class="visually-hidden">Musical Style</label>
+          <select id="capsule-genre-select" class="capsule-genre-dropdown" title="Select Musical Style">
+            <option value="" selected>✨ Auto (Prompt)</option>
+            <option value="Global Radio Pop Hit">Pop / Synthpop</option>
+            <option value="Acoustic Folk &amp; Poem Ballad">Folk / Poem</option>
+            <option value="Roots Reggae">Roots Reggae</option>
+            <option value="Afrobeats">Afrobeats</option>
+            <option value="Amapiano">Amapiano</option>
+            <option value="Soul / Gospel">Soul / Gospel</option>
+            <option value="Hip-Hop / Trap">Hip-Hop / Trap</option>
+            <option value="Blues Rock">Blues Rock</option>
+            <option value="Jazz Fusion">Jazz Fusion</option>
+            <option value="Cinematic Orchestral">Cinematic Orchestral</option>
+            <option value="EDM / House">EDM / House</option>
+            <option value="Latin / Bossa">Latin / Bossa</option>
+          </select>
+
+          <!-- Multi-Line Expandable Textarea -->
+          <textarea id="chat-input-textarea" name="song_prompt" rows="1" placeholder="Write or paste lyrics as-is, or describe an AI-written song with vocals &amp; instruments..." spellcheck="false"></textarea>
+
+          <!-- Accessible Native Photo Upload for Local Ollama Visual-to-Music Mood -->
+          <input type="file" id="photo-mood-input" name="photo_mood" accept="image/*" class="visually-hidden" aria-describedby="photo-mood-status">
+          <label for="photo-mood-input" class="capsule-btn params-btn photo-mood-pill" title="Attach Visual Mood Image (Analyzed Locally via Ollama)">
+            📷
+          </label>
+          <span id="photo-mood-status" class="photo-mood-badge hidden" aria-live="polite"></span>
+
+          <!-- Live Microphone Voice Input Button -->
+          <button type="button" class="capsule-btn params-btn" id="btn-capsule-mic" title="Speak into Microphone (Voice Input / Test Mic)">
+            🎙️
+          </button>
+
+          <!-- Parameters Drawer Toggle Button -->
+          <button type="button" class="capsule-btn params-btn" id="btn-toggle-sliders" title="Toggle manual parameter sliders (BPM, Rasp, Wah, Sub-Bass)">
+            🎛️
+          </button>
+
+          <!-- Circular Send Action Button -->
+          <button type="button" class="capsule-send-btn" id="btn-send-prompt" title="Send (Enter)">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="12" y1="19" x2="12" y2="5"></line>
+              <polyline points="5 12 12 5 19 12"></polyline>
+            </svg>
+          </button>
+        </div>
+
+        <!-- Collapsible Granular Parameter Sliders Accordion -->
+        <div class="parameter-sliders-drawer collapsed" id="parameter-sliders-drawer">
+          <div class="sliders-drawer-header">
+            <span class="drawer-header-title">🎛️ Granular Synthesis &amp; Mix Controls</span>
+            <span class="drawer-header-hint">Adjust sliders for precise manual control over next generation or iteration</span>
+          </div>
+
+          <div class="sliders-grid">
+            <!-- Slider 1: BPM -->
+            <div class="slider-item">
+              <div class="slider-label-row">
+                <span class="slider-name">Tempo (BPM)</span>
+                <span class="slider-value" id="val-bpm">76 BPM</span>
+              </div>
+              <input type="range" id="slider-bpm" min="40" max="220" step="1" value="76" class="param-slider">
+            </div>
+
+            <!-- Slider 2: Key Signature -->
+            <div class="slider-item">
+              <div class="slider-label-row">
+                <span class="slider-name">Musical Key Signature</span>
+                <span class="slider-value" id="val-key">A Major</span>
+              </div>
+              <select id="select-key" class="param-select">
+                <option value="A Major" selected>A Major</option>
+                <option value="C Major">C Major</option>
+                <option value="D Major">D Major</option>
+                <option value="G Major">G Major</option>
+                <option value="E Major">E Major</option>
+                <option value="F Minor">F Minor</option>
+                <option value="C# Minor">C# Minor</option>
+                <option value="A Minor">A Minor</option>
+                <option value="C Minor">C Minor</option>
+                <option value="D Minor">D Minor</option>
+                <option value="G Minor">G Minor</option>
+                <option value="E Minor">E Minor</option>
+                <option value="D Dorian">D Dorian</option>
+              </select>
+            </div>
+
+            <!-- Slider 3: Vocal Rasp / Grit -->
+            <div class="slider-item">
+              <div class="slider-label-row">
+                <span class="slider-name">Vocal Rasp &amp; Timbre Grit</span>
+                <span class="slider-value" id="val-rasp">85%</span>
+              </div>
+              <input type="range" id="slider-rasp" min="0" max="100" step="1" value="85" class="param-slider">
+            </div>
+
+            <!-- Slider 4: Guitar Wah Intensity -->
+            <div class="slider-item">
+              <div class="slider-label-row">
+                <span class="slider-name">Guitar Wah &amp; Solo Intensity</span>
+                <span class="slider-value" id="val-wah">75%</span>
+              </div>
+              <input type="range" id="slider-wah" min="0" max="100" step="1" value="75" class="param-slider">
+            </div>
+
+            <!-- Slider 5: Drum Fill Complexity -->
+            <div class="slider-item">
+              <div class="slider-label-row">
+                <span class="slider-name">Drum Fill Complexity</span>
+                <span class="slider-value" id="val-drum">70%</span>
+              </div>
+              <input type="range" id="slider-drum" min="0" max="100" step="1" value="70" class="param-slider">
+            </div>
+
+            <!-- Slider 6: Sub-Bass Warmth -->
+            <div class="slider-item">
+              <div class="slider-label-row">
+                <span class="slider-name">Sub-Bass Warmth (55-85 Hz)</span>
+                <span class="slider-value" id="val-bass">+3.0 dB</span>
+              </div>
+              <input type="range" id="slider-bass" min="0" max="6" step="0.5" value="3.0" class="param-slider">
+            </div>
+
+            <!-- Selector 7: Mastering Tape Profile -->
+            <div class="slider-item">
+              <div class="slider-label-row">
+                <span class="slider-name">Analog Tape Mastering Profile</span>
+              </div>
+              <select id="select-tape-profile" class="param-select">
+                <option value="WarmAnalogTape" selected>1970s Warm Analog Tape</option>
+                <option value="ModernPunchy">Modern Punchy Master</option>
+                <option value="ClubSubHeavy">Club Sub-Heavy Bass</option>
+                <option value="WideOrchestral">Wide Cinematic Orchestral</option>
+                <option value="IntimateJazz">Intimate Acoustic / Jazz</option>
+              </select>
+            </div>
+
+            <!-- Selector 8: Engine Mode -->
+            <div class="slider-item">
+              <div class="slider-label-row">
+                <span class="slider-name">Engine Mode</span>
+                <span class="slider-value" id="val-engine">Auto (VRAM Sized)</span>
+              </div>
+              <select id="select-engine-mode" class="param-select">
+                <option value="auto" selected>Auto (Dynamic Memory Law Sizing)</option>
+                <option value="pure_rust">Pure Rust 48kHz DSP (Zero VRAM / Instant)</option>
+                <option value="hf_hybrid">HuggingFace Hybrid (GPU VRAM)</option>
+              </select>
+            </div>
+
+            <!-- Selector 9: 100% Open-Weight Music & Vocal Synthesizer -->
+            <div class="slider-item">
+              <div class="slider-label-row">
+                <label for="select-hf-model" class="slider-name">Open-Weight Synthesizer</label>
+                <span class="slider-value" id="val-hf-model">ACE-Step 1.5</span>
+              </div>
+              <select id="select-hf-model" name="hf_model" class="param-select">
+                <option value="ACE-Step/acestep-v15-turbo" selected>ACE-Step 1.5 Turbo (MIT • 2B • All-Round Anchor)</option>
+                <option value="ACE-Step/acestep-v15-xl-turbo">ACE-Step 1.5 XL (MIT • 4B • Studio Full-Song)</option>
+                <option value="tencent/SongGeneration">LeVo 2 / SongGeneration (Custom NC • Acoustic &amp; Vocal Fidelity)</option>
+                <option value="m-a-p/YuE2-3B">YuE2 3B (CC BY-NC 4.0 • Complete Multi-Minute Vocals)</option>
+                <option value="MiniMaxAI/MiniMax-Music3">MiniMax-Music3 (Community &lt;$20M • 5-Min Full-Song)</option>
+                <option value="ASLP-lab/DiffRhythm2">DiffRhythm 2 (Apache 2.0 • Fast Diffusion)</option>
+                <option value="openmusic/Muse">Muse (MIT/Apache 2.0 • Open Lyrics Alignment &amp; LoRA)</option>
+                <option value="stabilityai/stable-audio-open-1.0">Stable Audio Open (CC / Community &lt;$1M • Instrumentals)</option>
+                <option value="facebook/musicgen-large">MusicGen Large 3.3B (CC BY-NC 4.0 • Melody Conditioned)</option>
+                <option value="google/magenta-realtime-2">Google Magenta RealTime 2 (Apache 2.0 • Live Streaming)</option>
+              </select>
+            </div>
+
+            <!-- Selector 10: Nimble Typed Decision Engine Tier -->
+            <div class="slider-item">
+              <div class="slider-label-row">
+                <label for="select-decision-model" class="slider-name">Nimble Decision Gate Tier</label>
+                <span class="slider-value" id="val-decision-model">Auto Local</span>
+              </div>
+              <select id="select-decision-model" name="decision_model" class="param-select">
+                <option value="auto" selected>Auto (Local Bespoke-Nimble-9B → Qwen2.5 → System-1)</option>
+                <option value="bespokelabs/Bespoke-Nimble-9B">bespokelabs/Bespoke-Nimble-9B</option>
+                <option value="bespokelabs/Bespoke-Nimble-9B-v3">bespokelabs/Bespoke-Nimble-9B-v3</option>
+                <option value="qwen2.5">qwen2.5 (Local Ollama)</option>
+                <option value="fast_deterministic">fast_deterministic (&lt;1 ms System-1)</option>
+              </select>
+            </div>
+
+            <!-- Selector 11: Nimble Decision Execution Mode -->
+            <div class="slider-item">
+              <div class="slider-label-row">
+                <label for="select-decision-mode" class="slider-name">Decision Routing Mode</label>
+                <span class="slider-value" id="val-decision-mode">Auto (2-Tier)</span>
+              </div>
+              <select id="select-decision-mode" name="decision_mode" class="param-select">
+                <option value="auto" selected>Auto (Nimble Neural + System-1 Guard)</option>
+                <option value="nimble">Nimble Neural Priority</option>
+                <option value="fast">System-1 Instant Deterministic</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+      </div> <!-- /floating-input-capsule-wrapper -->
+
+    </main> <!-- /chatgpt-main-content -->
+
+  </div> <!-- /chatgpt-app -->
+
+  <!-- ============================================================ -->
+  <!-- CHATGPT SETTINGS MODAL (Audio Output, Microphone, Hardware)  -->
+  <!-- ============================================================ -->
+  <div class="chatgpt-modal-backdrop hidden" id="chatgpt-settings-modal" role="dialog" aria-modal="true" aria-labelledby="chatgpt-settings-title">
+    <div class="chatgpt-settings-dialog">
+      <!-- Dialog Top Bar -->
+      <div class="settings-dialog-header">
+        <h2 class="settings-dialog-title" id="chatgpt-settings-title">Settings</h2>
+        <button type="button" class="settings-close-btn" id="btn-close-settings-modal" title="Close Settings (Esc)">✕</button>
+      </div>
+
+      <!-- Dialog 2-Column Body -->
+      <div class="settings-dialog-body">
+        <!-- Left Navigation Rail -->
+        <nav class="settings-nav-rail" aria-label="Settings Categories">
+          <button type="button" class="settings-nav-btn active" data-tab-target="audio">
+            <span>🔊</span>
+            <span>Audio &amp; Microphone</span>
+          </button>
+          <button type="button" class="settings-nav-btn" data-tab-target="hardware">
+            <span>🖥️</span>
+            <span>Live Hardware (M1)</span>
+          </button>
+          <button type="button" class="settings-nav-btn" data-tab-target="models">
+            <span>✨</span>
+            <span>AI Models &amp; Upgrade</span>
+          </button>
+          <button type="button" class="settings-nav-btn" data-tab-target="personalization">
+            <span>🎨</span>
+            <span>Personalization</span>
+          </button>
+          <button type="button" class="settings-nav-btn" data-tab-target="profile">
+            <span>👤</span>
+            <span>Profile</span>
+          </button>
+          <button type="button" class="settings-nav-btn" data-tab-target="help">
+            <span>🛟</span>
+            <span>Help &amp; Shortcuts</span>
+          </button>
+        </nav>
+
+        <!-- Right Settings Content Panes -->
+        <div class="settings-content-area">
+
+          <!-- PANE 1: AUDIO OUTPUT & MICROPHONE CHOICE -->
+          <div class="settings-tab-pane active" id="settings-pane-audio">
+            <h3 class="settings-pane-heading">Audio Output &amp; Microphone Settings</h3>
+            <p class="settings-pane-desc">Select your active sound output speaker/headphone device and microphone input for voice commands and vocal testing.</p>
+
+            <!-- Sound Output Selection -->
+            <div class="settings-group-card">
+              <div class="settings-row-top">
+                <div>
+                  <div class="settings-label">🔊 Sound Output Device (Speakers / Headphones / Monitor)</div>
+                  <div class="settings-sublabel">Routes 48 kHz stereo master and 8 isolated stems to the chosen audio endpoint.</div>
+                </div>
+                <div style="display:flex; gap:6px; align-items:center;">
+                  <button type="button" class="settings-action-btn" id="btn-refresh-audio-devices" title="Scan Browser &amp; Windows OS Audio Devices">🔄 Scan Devices</button>
+                  <button type="button" class="settings-action-btn primary" id="btn-test-speaker-tone" title="Play a warm musical chord to verify speaker output">🔊 Test Speaker</button>
+                </div>
+              </div>
+              <div style="margin-top:10px;">
+                <select id="header-audio-output-select" class="settings-select" title="Choose Sound Output Device">
+                  <option value="default" selected>Speakers / Headphones (Realtek Audio)</option>
+                  <option value="lg_ultrawide">LG ULTRAWIDE (NVIDIA High Definition Audio)</option>
+                </select>
+                <!-- Hidden mirror select for backwards-compatible deck sync -->
+                <select id="deck-audio-output-select" class="hidden" aria-hidden="true">
+                  <option value="default" selected>Speakers / Headphones (Realtek Audio)</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Microphone Input Selection & Live Voice Test -->
+            <div class="settings-group-card">
+              <div class="settings-row-top">
+                <div>
+                  <div class="settings-label">🎙️ Microphone Input Choice</div>
+                  <div class="settings-sublabel">Choose which microphone to use when speaking to the producer or recording voice input.</div>
+                </div>
+                <div style="display:flex; gap:6px; align-items:center;">
+                  <button type="button" class="settings-action-btn" id="btn-refresh-mic-devices" title="Scan Microphone Input Devices">🔄 Scan Mics</button>
+                  <button type="button" class="settings-action-btn primary" id="btn-test-microphone" title="Start listening to your microphone and test voice input">🎙️ Test Microphone / Listen</button>
+                </div>
+              </div>
+              <div style="margin-top:10px;">
+                <select id="settings-mic-select" class="settings-select" title="Choose Microphone Input Device">
+                  <option value="default" selected>Default System Microphone (Realtek Audio)</option>
+                </select>
+              </div>
+
+              <!-- Live Microphone Meter & Voice Recognition Feedback -->
+              <div class="mic-meter-box" style="margin-top:12px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                  <span style="font-size:12px; font-weight:700; color:var(--text-primary);">Input Level Meter:</span>
+                  <span id="mic-level-text" style="font-size:12px; font-weight:700; font-family:var(--mono-font); color:var(--text-primary);">Idle (Click "Test Microphone / Listen" &amp; say "Hello, hello")</span>
+                </div>
+                <div class="mic-meter-track">
+                  <div class="mic-meter-fill" id="mic-level-bar-fill" style="width:0%;"></div>
+                </div>
+                <div id="mic-live-status" class="mic-live-transcript">
+                  🎙️ Ready — Click <strong>"Test Microphone / Listen"</strong> above or the <strong>🎙️</strong> button in the chat bar and speak ("Can you hear me? Hello, hello").
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- PANE 2: LIVE HARDWARE (M1) -->
+          <div class="settings-tab-pane hidden" id="settings-pane-hardware">
+            <h3 class="settings-pane-heading">Live Hardware Telemetry (M1)</h3>
+            <p class="settings-pane-desc">Real-time GPU VRAM, System RAM, and active local ModelFusion / Ollama model allocation.</p>
+
+            <div class="settings-group-card">
+              <div class="hw-status-card" style="border:none; box-shadow:none; padding:0;">
+                <div class="hw-card-header" style="margin-bottom:10px;">
+                  <span class="hw-title" style="font-size:13px; color:var(--text-primary);">LIVE HARDWARE (M1)</span>
+                  <span class="status-indicator-pill online" style="font-size:12px;">
+                    <span class="pulse-dot"></span> Online &amp; Active
+                  </span>
+                </div>
+                <div class="hw-metrics-row" style="gap:24px; margin-bottom:12px;">
+                  <div class="hw-metric">
+                    <span class="metric-label" style="font-size:11px;">GPU VRAM (FREE / TOTAL)</span>
+                    <span class="metric-val" id="hw-vram-text" style="font-size:16px;">21.2 / 24 GB</span>
+                  </div>
+                  <div class="hw-metric">
+                    <span class="metric-label" style="font-size:11px;">SYSTEM RAM (FREE / TOTAL)</span>
+                    <span class="metric-val" id="hw-ram-text" style="font-size:16px;">18.5 / 32 GB</span>
+                  </div>
+                </div>
+                <div class="hw-gpu-name" id="hw-gpu-text" style="font-size:13.5px; font-weight:700; color:var(--text-primary); margin-bottom:10px;">
+                  NVIDIA GeForce RTX 4090 (24 GB VRAM)
+                </div>
+                <div style="font-size:12px; font-weight:700; color:var(--text-primary); margin-bottom:6px;">Active Multi-LLM Producer Panel Models:</div>
+                <div class="hw-ollama-tags" id="hw-ollama-models" title="Active ModelFusion Panel Models">
+                  <span class="ollama-tag">qwen2.5:32b</span>
+                  <span class="ollama-tag">deepseek-r1</span>
+                  <span class="ollama-tag">glm4</span>
+                  <span class="ollama-tag">flint</span>
+                </div>
+              </div>
+              <div style="margin-top:14px; padding-top:12px; border-top:1px solid var(--border-color); display:flex; justify-content:flex-end;">
+                <button type="button" class="settings-action-btn primary" id="btn-refresh-hardware">🔄 Refresh Hardware Telemetry</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- PANE 3: AI MODELS & UPGRADE PLAN -->
+          <div class="settings-tab-pane hidden" id="settings-pane-models">
+            <h3 class="settings-pane-heading">AI Models, Hugging Face Auto-Upgrade &amp; Ollama Lifecycle</h3>
+            <p class="settings-pane-desc">Automatically discover and upgrade to the best Hugging Face music &amp; vocal synthesis models, or bootstrap local Ollama models dynamically sized to your free RAM/VRAM.</p>
+
+            <div class="settings-group-card">
+              <div class="settings-row-top">
+                <div>
+                  <div class="settings-label">🤗 Hugging Face Music &amp; Vocal Model Auto-Discovery</div>
+                  <div class="settings-sublabel">Scans Hugging Face Hub for higher-performing Audio-Text-to-Audio, Singing Synthesis, and TTS models (ACE-Step, YuE, F5-TTS, Kokoro-82M) and upgrades automatically.</div>
+                </div>
+                <button type="button" class="settings-action-btn primary" id="btn-discover-hf-models">🤗 Discover &amp; Upgrade Models</button>
+              </div>
+            </div>
+
+            <div class="settings-group-card">
+              <div class="settings-row-top">
+                <div>
+                  <div class="settings-label">🎵 Active Hugging Face Production Model</div>
+                  <div class="settings-sublabel">Select the active open-source model used for full-song generation, rhythm foundation, and melodic singing synthesis.</div>
+                </div>
+              </div>
+              <div style="margin-top: 10px;">
+                <label for="select-hf-model-settings" class="visually-hidden">Open-Weight Production Model</label>
+                <select id="select-hf-model-settings" name="hf_model_settings" class="param-select" style="width: 100%;">
+                  <option value="ACE-Step/acestep-v15-turbo" selected>ACE-Step 1.5 Turbo (MIT • 2B • &lt;4 GB VRAM • All-Round Anchor)</option>
+                  <option value="ACE-Step/acestep-v15-xl-turbo">ACE-Step 1.5 XL (MIT • 4B • &lt;8 GB VRAM • Studio Full-Song)</option>
+                  <option value="tencent/SongGeneration">LeVo 2 / SongGeneration (Custom Non-Commercial • Highest Acoustic &amp; Vocal Fidelity)</option>
+                  <option value="m-a-p/YuE2-3B">YuE2 3B (CC BY-NC 4.0 • Complete Multi-Minute Vocal Songs)</option>
+                  <option value="MiniMaxAI/MiniMax-Music3">MiniMax-Music3 (Community &lt;$20M • 5-Min Full-Song Vocal &amp; Instrumental)</option>
+                  <option value="ASLP-lab/DiffRhythm2">DiffRhythm 2 (Apache 2.0 • Fast Non-Autoregressive Diffusion)</option>
+                  <option value="openmusic/Muse">Muse (MIT/Apache 2.0 • Open Lyrics Alignment &amp; LoRA Baseline)</option>
+                  <option value="stabilityai/stable-audio-open-1.0">Stable Audio Open (CC / Community &lt;$1M • Clean Instrumental Beds &amp; Loops)</option>
+                  <option value="facebook/musicgen-large">MusicGen Large 3.3B (CC BY-NC 4.0 • Melody-Conditioned Instrumentals)</option>
+                  <option value="google/magenta-realtime-2">Google Magenta RealTime 2 (Apache 2.0 / CC-BY • Live Instrumental Streaming)</option>
+                </select>
+                <div style="margin-top:10px; display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
+                  <label class="commercial-toggle-wrap" for="checkbox-commercial-only-settings">
+                    <input type="checkbox" id="checkbox-commercial-only-settings" name="commercial_only_settings">
+                    <span class="commercial-toggle-label">Commercial-Only Weights (Hide NC Models)</span>
+                  </label>
+                  <button type="button" class="settings-action-btn" id="btn-refresh-open-weight-catalog">🔄 Refresh Open-Weight Catalog</button>
+                </div>
+                <div id="open-weight-catalog-list" class="open-weight-catalog-list"></div>
+              </div>
+            </div>
+
+            <div class="settings-group-card">
+              <div class="settings-row-top">
+                <div>
+                  <div class="settings-label">⚡ Ollama Automatic Installer &amp; Memory-Law Bootstrapper</div>
+                  <div class="settings-sublabel">Detects, installs, or starts the local Ollama daemon and pulls the optimal Qwen2.5 model tier based strictly on runtime free RAM/VRAM.</div>
+                </div>
+                <button type="button" class="settings-action-btn primary" id="btn-bootstrap-ollama">⚡ Bootstrap Ollama Now</button>
+              </div>
+            </div>
+
+            <div id="settings-models-status" class="mic-live-transcript" style="margin-top:8px;">
+              ✅ Model Registry Ready — Click either button above to run live Hugging Face model discovery or Ollama lifecycle verification.
+            </div>
+          </div>
+
+          <!-- PANE 4: PERSONALIZATION & THEME -->
+          <div class="settings-tab-pane hidden" id="settings-pane-personalization">
+            <h3 class="settings-pane-heading">Personalization &amp; Theme</h3>
+            <p class="settings-pane-desc">Customize your studio appearance. ChatGPT Light uses pure white surfaces and bold black typography so every text element is crystal clear.</p>
+
+            <div class="settings-group-card">
+              <div class="settings-row-top">
+                <div>
+                  <div class="settings-label">🎨 Color Theme</div>
+                  <div class="settings-sublabel">Matches https://chatgpt.com/ design tokens (`data-theme="light"` / `data-theme="dark"`).</div>
+                </div>
+                <select id="settings-theme-select" class="settings-select" style="max-width:280px;">
+                  <option value="theme-chatgpt-light" selected>☀️ ChatGPT Light (White &amp; Bold Black)</option>
+                  <option value="theme-dark">🌙 ChatGPT Dark (#1b1b1b / #000000)</option>
+                  <option value="theme-obsidian">🌑 Obsidian Pitch Black</option>
+                  <option value="theme-slate">🌌 Slate Studio Navy</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <!-- PANE 5: PROFILE -->
+          <div class="settings-tab-pane hidden" id="settings-pane-profile">
+            <h3 class="settings-pane-heading">Profile</h3>
+            <div class="settings-group-card">
+              <div style="display:flex; align-items:center; gap:14px;">
+                <span class="user-avatar-circle" style="width:48px; height:48px; font-size:18px;">OY</span>
+                <div>
+                  <div class="settings-label" style="font-size:16px;">oyesanyf</div>
+                  <div class="settings-sublabel">Personal account • Universal AI Music Producer Studio</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- PANE 6: HELP & SHORTCUTS -->
+          <div class="settings-tab-pane hidden" id="settings-pane-help">
+            <h3 class="settings-pane-heading">Help &amp; Keyboard Shortcuts</h3>
+            <div class="settings-group-card">
+              <div class="settings-label" style="margin-bottom:8px;">Studio Shortcuts &amp; Voice Controls</div>
+              <ul style="padding-left:18px; line-height:1.8; color:var(--text-primary); font-weight:500;">
+                <li><strong>Spacebar</strong>: Play / Pause active 48 kHz master track</li>
+                <li><strong>Ctrl + N</strong>: Open New Song Natural Language Composer</li>
+                <li><strong>Ctrl + [</strong>: Collapse / Expand Left Sidebar</li>
+                <li><strong>🎙️ Mic Button</strong>: Speak directly into your selected microphone ("Hello, hello", or dictate song adjustments)</li>
+              </ul>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============================================================ -->
+  <!-- ACCESSIBLE NATIVE MODAL DIALOG: CREATE OR MOVE TO ALBUM      -->
+  <!-- ============================================================ -->
+  <dialog id="album-move-dialog" class="studio-native-dialog" aria-labelledby="album-dialog-title" closedby="any">
+    <div class="album-dialog-header">
+      <h2 id="album-dialog-title" class="album-dialog-heading">Like &amp; Move Song to a Unique Album</h2>
+      <button type="button" id="btn-album-dialog-close" class="album-dialog-close-btn" aria-label="Close">✕</button>
+    </div>
+
+    <form id="album-move-form" action="/api/albums" method="post" class="album-dialog-form">
+      <div id="album-dialog-song-banner" class="album-dialog-song-banner">
+        <span class="song-banner-icon" aria-hidden="true">🎵</span>
+        <div>
+          <div class="song-banner-label">Selected Track</div>
+          <div id="album-dialog-song-name" class="song-banner-title">Song Title</div>
+        </div>
+      </div>
+
+      <fieldset id="album-mode-fieldset" class="album-mode-fieldset">
+        <legend class="album-fieldset-legend">Album Destination</legend>
+        <div class="album-radio-options">
+          <div class="album-radio-option">
+            <input type="radio" id="radio-album-create-new" name="album_destination_mode" value="create_new" checked>
+            <label for="radio-album-create-new">Create a New Unique Album</label>
+          </div>
+          <div class="album-radio-option">
+            <input type="radio" id="radio-album-existing" name="album_destination_mode" value="existing">
+            <label for="radio-album-existing">Move into an Existing Album</label>
+          </div>
+        </div>
+      </fieldset>
+
+      <div id="album-existing-group" class="album-form-group hidden">
+        <label for="album-existing-select" class="album-form-label">Choose Existing Unique Album</label>
+        <span id="album-existing-hint" class="album-form-hint">Pick the album where this song and future songs will live together.</span>
+        <select id="album-existing-select" name="existing_album_id" class="album-form-control" aria-describedby="album-existing-hint"></select>
+      </div>
+
+      <div id="album-new-fields-group" class="album-new-fields-wrap">
+        <div class="album-form-group">
+          <label for="album-title-input" class="album-form-label">Unique Album Title (Required)</label>
+          <span id="album-title-hint" class="album-form-hint">Must be unique across your studio. Creates numbered 48 kHz WAVs in D:\music\Albums\.</span>
+          <span id="album-title-error" class="album-form-error hidden" role="alert"></span>
+          <input type="text" id="album-title-input" name="album_title" class="album-form-control" maxlength="80" required autofocus aria-describedby="album-title-hint album-title-error" placeholder="e.g. Portraits of Nettles &amp; Grasslands">
+        </div>
+
+        <div class="album-form-group">
+          <label for="album-artist-input" class="album-form-label">Artist / Poet Name</label>
+          <input type="text" id="album-artist-input" name="album_artist" class="album-form-control" maxlength="80" autocomplete="name" value="Original Poems &amp; Studio Vocalist">
+        </div>
+
+        <div class="album-form-group">
+          <label for="album-desc-input" class="album-form-label">Album Theme &amp; Liner Notes (Optional)</label>
+          <textarea id="album-desc-input" name="album_description" class="album-form-control album-form-textarea" rows="2" maxlength="500" placeholder="Original poems set to acoustic folk and studio vocals..."></textarea>
+        </div>
+
+        <div class="album-form-group">
+          <label for="album-cover-input" class="album-form-label">Album Cover Image (Optional)</label>
+          <span id="album-cover-hint" class="album-form-hint">Select a PNG, JPG, or WebP cover image from your computer.</span>
+          <input type="file" id="album-cover-input" name="album_cover" class="album-form-file" accept="image/*" aria-describedby="album-cover-hint">
+        </div>
+      </div>
+
+      <div id="album-form-submit-error" class="album-form-error hidden" role="alert"></div>
+
+      <div class="album-dialog-footer">
+        <button type="button" id="btn-album-dialog-cancel" class="btn-album-secondary">Cancel</button>
+        <button type="submit" id="btn-album-dialog-submit" class="btn-album-primary">♥ Like &amp; Move to Unique Album</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Application Scripts -->
+  <script src="app.js"></script>
+  <script src="pro_mixer.js"></script>
+</body>
+</html>

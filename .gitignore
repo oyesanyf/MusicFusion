@@ -1,0 +1,14 @@
+target/
+/target/
+tests/target/
+*.pdb
+*.tmp
+.env
+storage/
+*.wav
+.venv/
+__pycache__/
+*.pyc
+workers/.venv/
+
+
