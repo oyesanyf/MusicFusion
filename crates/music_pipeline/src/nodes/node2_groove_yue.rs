@@ -453,19 +453,14 @@ impl GrooveAndYueSynthesisNode {
         let is_minor = state.key_signature.to_ascii_lowercase().contains("minor")
             || state.key_signature.to_ascii_lowercase().contains("dorian")
             || state.key_signature.to_ascii_lowercase().contains("blues");
-        let seed: u64 = state
-            .song_id
-            .bytes()
-            .fold(0x9E37_79B9u64, |acc, b| acc.wrapping_mul(31).wrapping_add(b as u64));
-        synth.synthesize_reference_conditioned_vocal_track(
+        let style_hint = format!("{} {}", state.genre, state.style_prompt);
+        synth.synthesize_neural_song_vocal_track(
             duration_secs,
             bpm,
             key_root_hz,
             is_minor,
             lyrics,
-            seed,
-            false,
-            None,
+            &style_hint,
         )
     }
 

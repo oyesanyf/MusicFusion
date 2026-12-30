@@ -298,29 +298,44 @@ impl VocalTimbreFusionNode {
             params.default_rasp
         };
 
-        // 4. Apply gentle studio vocal warmth and subtle rasp (max 0.14) so articulated English words stay 100% natural
-        let effective_rasp = (rasp * 0.16).clamp(0.02, 0.14);
-        let formant_and_rasp_buf = apply_vocal_timbre(&input_buf, effective_rasp, vocal_sculpt.pitch_shift_semitones);
+        // 4. Keep clean silky pop/synthpop/r&b/ballad/choral vocals free of robotic rasp fuzz;
+        //    apply subtle character rasp only for genres or explicit user requests that call for grit.
+        let wants_clean_vocal = matches!(
+            archetype,
+            VocalArchetype::SoulfulRnbSoprano
+                | VocalArchetype::WarmAcousticCrooner
+                | VocalArchetype::OperaticChoral
+        ) && self.default_rasp_override.is_none()
+            && !state.style_prompt.to_ascii_lowercase().contains("rasp")
+            && !state.style_prompt.to_ascii_lowercase().contains("grit");
 
-        // 5. Apply Pitch-Lock Vocoder & transient phase alignment (<= 5 ms alignment error)
-        let key_root_hz = crate::nodes::node2_groove_yue::GrooveAndYueSynthesisNode::parse_key_signature_root_hz(
-            &state.key_signature,
-        ) * 2.0; // Tenor octave
-        let pitch_locked = PitchLockVocoder::align_and_pitch_lock(&formant_and_rasp_buf, state.bpm, key_root_hz);
+        let mut final_buf = if wants_clean_vocal {
+            input_buf.clone()
+        } else {
+            let effective_rasp = (rasp * 0.16).clamp(0.02, 0.14);
+            let formant_and_rasp_buf = apply_vocal_timbre(&input_buf, effective_rasp, vocal_sculpt.pitch_shift_semitones);
 
-        // 5b. Blend 90% pure dry articulated vocal + 10% warm studio tube character (zero comb-filter Haas ringing)
-        let mut final_buf = input_buf.clone();
-        let total_frames = final_buf.frame_count().min(pitch_locked.frame_count());
-        let ch = final_buf.channels as usize;
+            // 5. Apply Pitch-Lock Vocoder & transient phase alignment (<= 5 ms alignment error)
+            let key_root_hz = crate::nodes::node2_groove_yue::GrooveAndYueSynthesisNode::parse_key_signature_root_hz(
+                &state.key_signature,
+            ) * 2.0; // Tenor octave
+            let pitch_locked = PitchLockVocoder::align_and_pitch_lock(&formant_and_rasp_buf, state.bpm, key_root_hz);
 
-        for f in 0..total_frames {
-            for c in 0..ch {
-                let idx = f * ch + c;
-                let dry = input_buf.samples[idx];
-                let wet = pitch_locked.samples[idx];
-                final_buf.samples[idx] = (dry * 0.90 + wet * 0.10).clamp(-0.96, 0.96);
+            // 5b. Blend 90% pure dry articulated vocal + 10% warm studio tube character (zero comb-filter Haas ringing)
+            let mut blended = input_buf.clone();
+            let total_frames = blended.frame_count().min(pitch_locked.frame_count());
+            let ch = blended.channels as usize;
+
+            for f in 0..total_frames {
+                for c in 0..ch {
+                    let idx = f * ch + c;
+                    let dry = input_buf.samples[idx];
+                    let wet = pitch_locked.samples[idx];
+                    blended.samples[idx] = (dry * 0.90 + wet * 0.10).clamp(-0.96, 0.96);
+                }
             }
-        }
+            blended
+        };
 
         // 5c. Apply user vocal sculpting controls (pitch shift, formant shift, de-esser) when dialed
         if vocal_sculpt.pitch_shift_semitones.abs() > 0.05 || vocal_sculpt.formant_shift.abs() > 0.03 {

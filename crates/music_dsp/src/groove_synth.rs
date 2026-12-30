@@ -473,22 +473,26 @@ impl UniversalDrumSynthesizer {
                 (1.25 * (body * env + thump)).tanh() * 0.85
             }
 
-            // Punchy EDM / Acoustic Kick: Rapid 160 Hz -> 52 Hz sweep, warm low-end thump
+            // Punchy EDM / Modern Pop Kick: Rapid 155 Hz -> 48 Hz sub sweep + warm 3ms beater transient
             DrumVoice::KickAcoustic | DrumVoice::KickEdmPunch => {
-                let pitch = 52.0 + 108.0 * (-t / 0.022).exp();
-                let env = (1.0 - t / 0.35).max(0.0).powi(3);
-                let thump = if t < 0.006 { (2.0 * PI * 150.0 * t).sin() * 0.25 } else { 0.0 };
+                let pitch = 48.0 + 107.0 * (-t / 0.020).exp();
+                let env = (1.0 - t / 0.34).max(0.0).powi(3);
+                let click = if t < 0.004 {
+                    (2.0 * PI * 1800.0 * t).sin() * (-t / 0.0015).exp() * 0.24
+                } else {
+                    0.0
+                };
                 let body = (2.0 * PI * pitch * t).sin();
-                ((body + thump) * env).clamp(-0.95, 0.95) * 0.88
+                ((body * 1.15).tanh() * env + click).clamp(-0.95, 0.95) * 0.90
             }
 
-            // Snare: Warm dual membrane modes (180 Hz & 285 Hz) + velvet low-passed brush (zero high-pitch whine)
+            // Snare: Warm dual membrane modes (180 Hz & 285 Hz) + crisp snare wire burst
             DrumVoice::SnareAcoustic => {
                 let body_env = (1.0 - t / 0.14).max(0.0).powi(2);
                 let body = ((2.0 * PI * 180.0 * t).sin() * 0.65 + (2.0 * PI * 285.0 * t).sin() * 0.35) * body_env;
                 let brush_env = (-t / 0.11).exp();
-                let brush = rng.smooth_brush() * 0.28;
-                (body * 0.78 + brush * brush_env * 0.22).clamp(-0.95, 0.95) * 0.80
+                let wire = (rng.next_f32() - rng.smooth_brush() * 0.5) * 0.26;
+                (body * 0.72 + wire * brush_env * 0.34).clamp(-0.95, 0.95) * 0.82
             }
 
             // Reggae Rimshot / Wooden Cross-Stick: Warm maple shell knock (340 Hz & 480 Hz, zero piercing beep)
@@ -499,36 +503,39 @@ impl UniversalDrumSynthesizer {
                 (shell * 0.82 + knock).clamp(-0.95, 0.95) * 0.72
             }
 
-            // Handclap: Warm studio clap body (290 Hz & 420 Hz) + velvet brush envelope
+            // Studio Synthpop / Pop Handclap + Tight Snare Crack (crisp multi-burst transient, zero sine boing)
             DrumVoice::Clap => {
-                let is_preburst = (t < 0.008) || (0.011..0.019).contains(&t) || (0.022..0.030).contains(&t);
-                let is_main = t >= 0.033;
-                let env = if is_preburst {
-                    0.45
-                } else if is_main {
-                    (-((t - 0.033) / 0.08)).exp()
-                } else {
-                    0.0
-                };
-                let body = (2.0 * PI * 290.0 * t).sin() * 0.45 + (2.0 * PI * 420.0 * t).sin() * 0.25;
-                let soft_n = rng.smooth_brush() * 0.30;
-                ((body + soft_n) * env).clamp(-0.90, 0.90) * 0.55
+                let b1 = if t < 0.011 { (-t / 0.004).exp() * 0.65 } else { 0.0 };
+                let b2 = if (0.011..0.022).contains(&t) { (-((t - 0.011) / 0.0045)).exp() * 0.78 } else { 0.0 };
+                let b3 = if (0.022..0.033).contains(&t) { (-((t - 0.022) / 0.005)).exp() * 0.88 } else { 0.0 };
+                let tail = if t >= 0.030 { (-((t - 0.030) / 0.085)).exp() * 0.95 } else { 0.0 };
+                let env = (b1 + b2 + b3 + tail).min(1.0);
+                // Mid-band clap snap + tight 195 Hz snare pocket
+                let n_raw = rng.next_f32();
+                let n_lp = rng.smooth_brush();
+                let clap_band = (n_raw * 0.48 - n_lp * 0.25) * (0.7 + 0.3 * (2.0 * PI * 1350.0 * t).sin());
+                let snare_punch = (2.0 * PI * 195.0 * t).sin() * (-t / 0.038).exp() * 0.34;
+                ((clap_band * env * 0.62) + snare_punch).clamp(-0.90, 0.90) * 0.74
             }
 
-            // Closed Hi-Hat: Soft studio brush tap (zero high-pitched sine whistle, zero harsh static)
+            // Closed Hi-Hat: Crisp, silky high-frequency studio cymbal chick (zero 300 Hz thud)
             DrumVoice::HiHatClosed | DrumVoice::HiHatTriplet => {
-                let env = (-t / 0.028).exp();
-                let warm_wood = (2.0 * PI * 320.0 * t).sin() * 0.22 * (-t / 0.012).exp();
-                let brush = rng.smooth_brush() * 0.35;
-                ((warm_wood + brush) * env).clamp(-0.80, 0.80) * 0.28
+                let env = (-t / 0.024).exp();
+                let n_hi = rng.next_f32() - rng.smooth_brush() * 0.65;
+                let metal = (2.0 * PI * 6420.0 * t).sin() * 0.14
+                    + (2.0 * PI * 8870.0 * t).sin() * 0.11
+                    + (2.0 * PI * 10_640.0 * t).sin() * 0.08;
+                ((n_hi * 0.38 + metal) * env).clamp(-0.75, 0.75) * 0.36
             }
 
-            // Open Hi-Hat: Smooth warm brush sustain without piercing high frequencies
+            // Open Hi-Hat: Silky airy offbeat studio cymbal shimmer
             DrumVoice::HiHatOpen => {
-                let env = (-t / 0.16).exp();
-                let warm_body = (2.0 * PI * 280.0 * t).sin() * 0.20 * (-t / 0.04).exp();
-                let brush = rng.smooth_brush() * 0.35;
-                ((warm_body + brush) * env).clamp(-0.80, 0.80) * 0.26
+                let env = (t / 0.004).min(1.0) * (-t / 0.145).exp();
+                let n_hi = rng.next_f32() - rng.smooth_brush() * 0.65;
+                let metal = (2.0 * PI * 6280.0 * t).sin() * 0.13
+                    + (2.0 * PI * 8540.0 * t).sin() * 0.11
+                    + (2.0 * PI * 10_920.0 * t).sin() * 0.08;
+                ((n_hi * 0.34 + metal) * env).clamp(-0.75, 0.75) * 0.30
             }
 
             // Amapiano Log-Drum: Resonant pitch drop (175 Hz -> 52 Hz) + warm 2nd harmonic

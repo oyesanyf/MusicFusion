@@ -989,19 +989,19 @@ pub fn process_master_bus(
     }
 
     // 5b. Transparent mastering crest-factor control before brickwall ceiling so mixes hit commercial
-    //     -14 LUFS loudness cleanly while preserving punchy dynamics (10-14 dB DR, zero clipping).
-    let mut master_leveler = ChannelCompressor::new(-6.0, 3.0, 4.0, 95.0, 0.0, out.sample_rate);
+    //     -13.5 to -14 LUFS loudness cleanly while preserving spacious dynamics (11-14 dB DR, zero clipping).
+    let mut master_leveler = ChannelCompressor::new(-4.5, 2.3, 8.0, 115.0, 0.0, out.sample_rate);
     for f in 0..frames {
         let (cl, cr) = master_leveler.process_stereo_frame(out.samples[f * 2], out.samples[f * 2 + 1]);
         out.samples[f * 2] = cl;
         out.samples[f * 2 + 1] = cr;
     }
 
-    // Second fine loudness trim after mastering bus compression if still more than 1.5 dB below target
+    // Second fine loudness trim after mastering bus compression
     let post_rms = out.rms_level();
     if post_rms > 1e-4 {
         let post_lufs = 20.0 * post_rms.log10() - 0.691;
-        let trim_db = (clean.target_lufs - post_lufs).clamp(-3.0, 6.0);
+        let trim_db = (clean.target_lufs - post_lufs).clamp(-4.5, 3.5);
         if trim_db.abs() > 0.4 {
             out.scale_gain(10.0f32.powf(trim_db / 20.0));
         }

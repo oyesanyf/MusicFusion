@@ -142,6 +142,56 @@ fn progression_for(family: GenreSynthFamily, is_minor: bool) -> [[f32; 4]; 4] {
     }
 }
 
+/// Anti-aliased PolyBLEP residual for clean virtual-analog sawtooth oscillators (zero harsh digital buzz).
+#[inline]
+fn poly_blep(t: f32, dt: f32) -> f32 {
+    if dt <= 0.0 {
+        return 0.0;
+    }
+    if t < dt {
+        let x = t / dt;
+        x + x - x * x - 1.0
+    } else if t > 1.0 - dt {
+        let x = (t - 1.0) / dt;
+        x * x + x + x + 1.0
+    } else {
+        0.0
+    }
+}
+
+/// Band-limited virtual-analog sawtooth wave in [-1.0, 1.0] given normalized phase `t` in [0, 1).
+#[inline]
+fn poly_blep_saw(phase_norm: f32, dt: f32) -> f32 {
+    let raw = 2.0 * phase_norm - 1.0;
+    raw - poly_blep(phase_norm, dt)
+}
+
+/// Warm single-pole dynamic low-pass filter for smooth time-varying Juno/Moog filter sweeps.
+#[derive(Debug, Clone, Copy)]
+struct SmoothAnalogLp {
+    y1_l: f32,
+    y2_l: f32,
+    y1_r: f32,
+    y2_r: f32,
+}
+
+impl SmoothAnalogLp {
+    const fn new() -> Self {
+        Self { y1_l: 0.0, y2_l: 0.0, y1_r: 0.0, y2_r: 0.0 }
+    }
+
+    #[inline]
+    fn process_stereo(&mut self, in_l: f32, in_r: f32, cutoff_hz: f32, sr: f32) -> (f32, f32) {
+        let fc = cutoff_hz.clamp(80.0, sr * 0.42);
+        let alpha = (2.0 * PI * fc / sr).clamp(0.002, 0.92);
+        self.y1_l += alpha * (in_l - self.y1_l);
+        self.y2_l += alpha * (self.y1_l - self.y2_l);
+        self.y1_r += alpha * (in_r - self.y1_r);
+        self.y2_r += alpha * (self.y1_r - self.y2_r);
+        (self.y2_l, self.y2_r)
+    }
+}
+
 /// Renders genre-matched, key-locked, BPM-locked isolated instrument stems plus blended bed.
 pub fn render_genre_instrument_stems(
     genre: &str,
@@ -212,44 +262,35 @@ pub fn render_genre_instrument_stems(
     let chord_root = bass_root * 4.0; // Mid-register C4..B4 range
 
     let mut bass_phase = 0.0f32;
-    let mut bass_harm_phase = 0.0f32;
-    let mut key_phases = [0.0f32; 4];
-    let mut detune_phases = [0.0f32; 4];
+    let mut bass_harm_phase = 0.0f32; // normalized [0, 1) for PolyBLEP saw
+    let mut key_phases = [0.0f32; 4];      // normalized [0, 1)
+    let mut detune_l_phases = [0.0f32; 4]; // -8 cents stereo voice
+    let mut detune_r_phases = [0.0f32; 4]; // +8 cents stereo voice
     let mut gtr_phases = [0.0f32; 4];
     let mut pad_phases = [0.0f32; 4];
 
-    let mut bass_lp = SrBiquad::lowpass(
-        match family {
-            GenreSynthFamily::HipHopTrap | GenreSynthFamily::AfrobeatsAmapiano => 240.0,
-            GenreSynthFamily::RockBluesMetal => 560.0,
-            _ => 360.0,
-        },
-        0.82,
-        srf,
-    );
-    let mut keys_lp = SrBiquad::lowpass(
-        match family {
-            GenreSynthFamily::PopSynthElectronic => 5600.0,
-            GenreSynthFamily::JazzSoulRnb => 2600.0,
-            GenreSynthFamily::GospelCinematic => 3800.0,
-            _ => 3200.0,
-        },
-        0.75,
-        srf,
-    );
-    let mut gtr_lp = SrBiquad::lowpass(
-        match family {
-            GenreSynthFamily::RockBluesMetal => 3400.0,
-            GenreSynthFamily::FolkAcousticCountry => 4500.0,
-            _ => 4200.0,
-        },
-        0.8,
-        srf,
-    );
-    let mut pad_lp = SrBiquad::lowpass(2200.0, 0.707, srf);
+    // Dynamic analog filters & vocal-pocket EQ carve (1,250 Hz, -4.2 dB) so lead vocals sit crystal-clear
+    let mut bass_analog_lp = SmoothAnalogLp::new();
+    let mut keys_analog_lp = SmoothAnalogLp::new();
+    let mut keys_vox_notch = SrBiquad::peaking(1250.0, 0.85, -4.2, srf);
+    let mut gtr_analog_lp = SmoothAnalogLp::new();
+    let mut gtr_vox_notch = SrBiquad::peaking(1350.0, 0.9, -3.5, srf);
+    let mut pad_lp = SrBiquad::lowpass(1900.0, 0.707, srf);
+
+    // Dotted-eighth tempo-synced stereo ping-pong delay buffer for dreamy synthpop pluck/arpeggio
+    let delay_l_len = ((beat_secs * 0.75 * srf).round() as usize).clamp(128, sr as usize * 2);
+    let delay_r_len = ((beat_secs * 0.50 * srf).round() as usize).clamp(128, sr as usize * 2);
+    let mut arp_delay_l = vec![0.0f32; delay_l_len];
+    let mut arp_delay_r = vec![0.0f32; delay_r_len];
+    let mut arp_dl_idx = 0usize;
+    let mut arp_dr_idx = 0usize;
+
+    // Musical 16-step synthpop arpeggio pattern (-1 = melodic rest so groove breathes!)
+    const SYNTH_ARP_STEPS: [i8; 16] = [0, -1, 2, 1, 3, -1, 2, 1, 0, 2, 3, -1, 2, 1, 3, -1];
 
     for f in 0..frames {
         let t = f as f32 / srf;
+        let song_frac = (t / duration_secs.max(1.0)).clamp(0.0, 1.0);
         let bar_idx = (t / bar_secs).floor() as usize;
         let bar_pos = (t % bar_secs) / bar_secs; // 0.0..1.0 within bar
         let beat_pos = (t % beat_secs) / beat_secs; // 0.0..1.0 within beat
@@ -257,18 +298,53 @@ pub fn render_genre_instrument_stems(
         let sixteenth_pos = (t % (beat_secs * 0.25)) / (beat_secs * 0.25);
         let sixteenth_idx = ((t / (beat_secs * 0.25)).floor() as usize) % 16;
 
+        // Song-wide dynamic arrangement energy curve (Intro -> Verse 1 -> Pre-Chorus -> Chorus -> Verse 2 -> Bridge -> Outro)
+        let (sec_brightness, sec_keys_lvl, sec_arp_lvl, sec_bass_lvl) = if duration_secs < 12.0 {
+            (0.75f32, 0.85f32, 0.80f32, 0.90f32)
+        } else if song_frac < 0.07 {
+            // Intro swell
+            let u = song_frac / 0.07;
+            (0.28 + 0.20 * u, 0.65 + 0.20 * u, 0.35 * u, 0.45 + 0.35 * u)
+        } else if song_frac < 0.30 {
+            // Intimate Verse 1 (warm filter, uncluttered pocket for vocals)
+            (0.38, 0.62, 0.42, 0.82)
+        } else if song_frac < 0.38 {
+            // Pre-Chorus Lift
+            let u = (song_frac - 0.30) / 0.08;
+            (0.40 + 0.45 * u, 0.68 + 0.24 * u, 0.50 + 0.38 * u, 0.88 + 0.10 * u)
+        } else if song_frac < 0.64 {
+            // Full Shimmering Chorus
+            (0.95, 1.00, 0.95, 1.00)
+        } else if song_frac < 0.77 {
+            // Groovy Verse 2
+            (0.52, 0.72, 0.58, 0.88)
+        } else if song_frac < 0.90 {
+            // Intimate Atmospheric Bridge (bass & arp pull back for vocal emotion)
+            (0.32, 0.76, 0.22, 0.45)
+        } else {
+            // Warm Analog Outro Fade
+            let u = ((1.0 - song_frac) / 0.10).clamp(0.0, 1.0);
+            (0.22 + 0.25 * u, 0.70 * u, 0.28 * u, 0.55 * u)
+        };
+
         let chord = prog[bar_idx % prog.len()];
 
-        // 1. Genre-specific Bassline
+        // 1. Genre-specific Analog Bassline (Pure 44-88 Hz Sub + Filtered Moog/Juno Punch)
         let bass_semi = match family {
             GenreSynthFamily::JazzSoulRnb => {
-                // Walking bass quarter notes
                 let walk_step = ((bar_pos * 4.0).floor() as usize) % 4;
                 chord[walk_step]
             }
             GenreSynthFamily::AfrobeatsAmapiano => {
-                // Syncopated 3:2 tresillo octave bounce
                 if sixteenth_idx == 6 || sixteenth_idx == 12 {
+                    chord[0] + 12.0
+                } else {
+                    chord[0]
+                }
+            }
+            GenreSynthFamily::PopSynthElectronic => {
+                // Driving synthpop octave bounce on off-8th notes during Chorus
+                if sec_brightness > 0.75 && matches!(sixteenth_idx, 6 | 14) {
                     chord[0] + 12.0
                 } else {
                     chord[0]
@@ -277,22 +353,21 @@ pub fn render_genre_instrument_stems(
             _ => chord[0],
         };
         let mut bass_hz = semitone_hz(bass_root, bass_semi);
-        // 808 slide glide on Hip-Hop/Trap
         if family == GenreSynthFamily::HipHopTrap && bar_pos > 0.75 {
             bass_hz *= 1.0 + (bar_pos - 0.75) * 0.45;
         }
         bass_phase = (bass_phase + 2.0 * PI * bass_hz / srf) % (2.0 * PI);
-        bass_harm_phase = (bass_harm_phase + 2.0 * PI * (bass_hz * 2.0) / srf) % (2.0 * PI);
+        let b_dt = (bass_hz * 2.0 / srf).clamp(1e-5, 0.45);
+        bass_harm_phase = (bass_harm_phase + b_dt) % 1.0;
 
         let bass_env = match family {
             GenreSynthFamily::PopSynthElectronic => {
-                // Pumping 4-on-the-floor sidechain duck on downbeat with deep continuous sub body
-                let duck = (beat_pos * 5.5).clamp(0.24, 1.0);
-                let pulse = (-eighth_pos * 2.1).exp();
-                (0.64 + 0.36 * pulse) * duck
+                // Smooth four-on-the-floor sidechain pump + tight 8th-note Juno bass pluck
+                let duck = (beat_pos * 4.8).clamp(0.28, 1.0);
+                let pulse = 0.58 + 0.42 * (-eighth_pos * 2.4).exp();
+                pulse * duck
             }
             GenreSynthFamily::HipHopTrap => {
-                // Sustained 808 boom on beat 1 & beat 2.5
                 let hit_env = if bar_pos < 0.5 {
                     (-bar_pos * 3.8).exp()
                 } else {
@@ -301,133 +376,158 @@ pub fn render_genre_instrument_stems(
                 hit_env.clamp(0.08, 1.0)
             }
             GenreSynthFamily::AfrobeatsAmapiano => {
-                // Percussive log-drum / tresillo envelope
                 let hit = matches!(sixteenth_idx, 0 | 3 | 6 | 10 | 12);
                 if hit { (-sixteenth_pos * 4.2).exp() } else { 0.12 }
             }
-            GenreSynthFamily::RockBluesMetal => {
-                // Driving picked 8th notes
-                0.42 + 0.58 * (-eighth_pos * 3.0).exp()
-            }
+            GenreSynthFamily::RockBluesMetal => 0.42 + 0.58 * (-eighth_pos * 3.0).exp(),
             _ => (-beat_pos * 2.4).exp().max(0.22),
         };
 
-        let bass_raw = match family {
+        let bass_sub = bass_phase.sin() * 0.74;
+        let bass_upper = match family {
             GenreSynthFamily::RockBluesMetal => {
-                (bass_phase.sin() * 0.72 + bass_harm_phase.sin() * 0.38 + (bass_phase * 3.0).sin() * 0.16).tanh()
+                ((2.0 * PI * bass_harm_phase).sin() * 0.42 + poly_blep_saw(bass_harm_phase, b_dt) * 0.30).tanh()
             }
             GenreSynthFamily::PopSynthElectronic => {
-                // Deep pure sub fundamental (44-88 Hz) + warm octave-up synth punch
-                let saw = (bass_harm_phase / PI) - 1.0;
-                (bass_phase.sin() * 0.82 + bass_harm_phase.sin() * 0.28 + saw * 0.24).tanh()
+                poly_blep_saw(bass_harm_phase, b_dt) * 0.34 + (2.0 * PI * bass_harm_phase).sin() * 0.24
             }
-            _ => (bass_phase.sin() * 0.88 + bass_harm_phase.sin() * 0.26).tanh(),
+            _ => (2.0 * PI * bass_harm_phase).sin() * 0.26,
         };
-        let b_filt = bass_lp.process(0, bass_raw * bass_env * 0.78);
-        bass.samples[f * 2] = b_filt;
-        bass.samples[f * 2 + 1] = b_filt;
+        // Fast analog filter pluck on the upper bass harmonics while keeping pure sub clean
+        let bass_cutoff = match family {
+            GenreSynthFamily::PopSynthElectronic => 180.0 + 780.0 * (-eighth_pos * 5.2).exp() * (0.45 + 0.55 * sec_brightness),
+            GenreSynthFamily::RockBluesMetal => 560.0,
+            _ => 240.0,
+        };
+        let (b_up_l, _) = bass_analog_lp.process_stereo(bass_upper, bass_upper, bass_cutoff, srf);
+        let b_out = ((bass_sub + b_up_l) * bass_env * sec_bass_lvl * 0.82).tanh();
+        bass.samples[f * 2] = b_out;
+        bass.samples[f * 2 + 1] = b_out;
 
-        // 2. Genre-specific Keys / Synths / Rhodes / Piano / Strings
+        // 2. Lush Juno-106 / Prophet-5 Stereo Supersaw & Warm Studio Keys (`keys_synths`)
         let mut keys_l = 0.0f32;
         let mut keys_r = 0.0f32;
+        // Subtle 0.42 Hz analog BBD chorus pitch drift
+        let chorus_lfo = (2.0 * PI * 0.42 * t).sin() * 0.0022;
         let key_env = match family {
             GenreSynthFamily::PopSynthElectronic => {
-                let sidechain = (beat_pos * 4.5).clamp(0.25, 1.0);
-                (0.55 + 0.45 * (-beat_pos * 2.0).exp()) * sidechain
+                // Smooth lush chord pad swell + subtle sidechain breathe on kick
+                let attack = (bar_pos * 18.0).min(1.0);
+                let sidechain = (beat_pos * 4.2).clamp(0.42, 1.0);
+                attack * sidechain * sec_keys_lvl
             }
             GenreSynthFamily::JazzSoulRnb => {
-                // Warm Rhodes chord comping on beats 1 and 2.5
-                if bar_pos < 0.62 {
-                    (-bar_pos * 2.2).exp()
-                } else {
-                    (-((bar_pos - 0.62) * 3.5)).exp()
-                }
+                let e = if bar_pos < 0.62 { (-bar_pos * 2.2).exp() } else { (-((bar_pos - 0.62) * 3.5)).exp() };
+                e * sec_keys_lvl
             }
             GenreSynthFamily::AfrobeatsAmapiano => {
-                // Bright syncopated marimba/Rhodes stabs
-                if matches!(sixteenth_idx, 0 | 3 | 6 | 8 | 11 | 14) {
-                    (-sixteenth_pos * 4.5).exp()
-                } else {
-                    0.12
-                }
+                let e = if matches!(sixteenth_idx, 0 | 3 | 6 | 8 | 11 | 14) { (-sixteenth_pos * 4.5).exp() } else { 0.12 };
+                e * sec_keys_lvl
             }
-            GenreSynthFamily::GospelCinematic => {
-                // Rich sustained grand piano & cathedral swell
-                (0.45 + 0.55 * (bar_pos * PI).sin()).clamp(0.2, 1.0)
-            }
-            _ => (-beat_pos * 2.2).exp().max(0.20),
+            GenreSynthFamily::GospelCinematic => (0.45 + 0.55 * (bar_pos * PI).sin()).clamp(0.2, 1.0) * sec_keys_lvl,
+            _ => (-beat_pos * 2.2).exp().max(0.22) * sec_keys_lvl,
         };
 
         for (n_idx, &semi) in chord.iter().enumerate() {
             let hz = semitone_hz(chord_root, semi);
-            key_phases[n_idx] = (key_phases[n_idx] + 2.0 * PI * hz / srf) % (2.0 * PI);
-            detune_phases[n_idx] = (detune_phases[n_idx] + 2.0 * PI * (hz * 1.0045) / srf) % (2.0 * PI);
-            let p = key_phases[n_idx];
-            let dp = detune_phases[n_idx];
-            let voice = match family {
+            let dt_c = (hz / srf).clamp(1e-5, 0.45);
+            let dt_l = (hz * (0.9954 + chorus_lfo) / srf).clamp(1e-5, 0.45);
+            let dt_r = (hz * (1.0046 - chorus_lfo) / srf).clamp(1e-5, 0.45);
+            key_phases[n_idx] = (key_phases[n_idx] + dt_c) % 1.0;
+            detune_l_phases[n_idx] = (detune_l_phases[n_idx] + dt_l) % 1.0;
+            detune_r_phases[n_idx] = (detune_r_phases[n_idx] + dt_r) % 1.0;
+
+            let pc = key_phases[n_idx];
+            let pl = detune_l_phases[n_idx];
+            let pr = detune_r_phases[n_idx];
+
+            let (vl, vr) = match family {
                 GenreSynthFamily::PopSynthElectronic => {
-                    let s1 = (p / PI) - 1.0;
-                    let s2 = (dp / PI) - 1.0;
-                    (s1 + s2) * 0.22
+                    // Warm band-limited 3-voice stereo Juno supersaw + warm fundamental triangle/sine body
+                    let sc = poly_blep_saw(pc, dt_c) * 0.22 + (2.0 * PI * pc).sin() * 0.26;
+                    let sl = poly_blep_saw(pl, dt_l) * 0.26;
+                    let sr_v = poly_blep_saw(pr, dt_r) * 0.26;
+                    (sc + sl * 0.85 + sr_v * 0.25, sc + sr_v * 0.85 + sl * 0.25)
                 }
                 GenreSynthFamily::JazzSoulRnb => {
-                    // Warm Rhodes bell + sine body
-                    p.sin() * 0.65 + (p * 2.0).sin() * 0.18 + (p * 3.0).sin() * 0.08 * (-beat_pos * 6.0).exp()
+                    let w = 2.0 * PI * pc;
+                    let rhodes = w.sin() * 0.65 + (w * 2.0).sin() * 0.18 + (w * 3.0).sin() * 0.08 * (-beat_pos * 6.0).exp();
+                    let p_w = if n_idx % 2 == 0 { 0.62 } else { 0.38 };
+                    (rhodes * p_w, rhodes * (1.0 - p_w))
                 }
                 GenreSynthFamily::GospelCinematic => {
-                    p.sin() * 0.55 + dp.sin() * 0.30 + (p * 2.0).sin() * 0.15
+                    let w = 2.0 * PI * pc;
+                    let wl = 2.0 * PI * pl;
+                    let wr = 2.0 * PI * pr;
+                    (w.sin() * 0.48 + wl.sin() * 0.32 + (w * 2.0).sin() * 0.12,
+                     w.sin() * 0.48 + wr.sin() * 0.32 + (w * 2.0).sin() * 0.12)
                 }
-                _ => p.sin() * 0.60 + (p * 2.0).sin() * 0.22 + dp.sin() * 0.18,
+                _ => {
+                    let w = 2.0 * PI * pc;
+                    let v = w.sin() * 0.60 + (w * 2.0).sin() * 0.20 + (2.0 * PI * pl).sin() * 0.18;
+                    let p_w = if n_idx % 2 == 0 { 0.62 } else { 0.38 };
+                    (v * p_w, v * (1.0 - p_w))
+                }
             };
-            let pan_w = if n_idx % 2 == 0 { 0.62 } else { 0.38 };
-            keys_l += voice * pan_w;
-            keys_r += voice * (1.0 - pan_w);
+            keys_l += vl * 0.24;
+            keys_r += vr * 0.24;
         }
-        let kl = keys_lp.process(0, keys_l * key_env * 0.24);
-        let kr = keys_lp.process(1, keys_r * key_env * 0.24);
+        let keys_cutoff = match family {
+            GenreSynthFamily::PopSynthElectronic => 680.0 + sec_brightness * 2900.0 + 380.0 * (bar_pos * PI).sin(),
+            GenreSynthFamily::JazzSoulRnb => 2200.0,
+            GenreSynthFamily::GospelCinematic => 3200.0,
+            _ => 2600.0,
+        };
+        let (k_lp_l, k_lp_r) = keys_analog_lp.process_stereo(keys_l * key_env, keys_r * key_env, keys_cutoff, srf);
+        let kl = keys_vox_notch.process(0, k_lp_l).clamp(-0.92, 0.92);
+        let kr = keys_vox_notch.process(1, k_lp_r).clamp(-0.92, 0.92);
         keys_synths.samples[f * 2] = kl;
         keys_synths.samples[f * 2 + 1] = kr;
 
-        // 3. Genre-specific Guitar / Pluck / Arp Layer
+        // 3. Dreamy Synthpop Pluck / Bell Arpeggio with Stereo Ping-Pong Delay (`guitar` stem)
         let mut g_l = 0.0f32;
         let mut g_r = 0.0f32;
-        let active_arp_idx = sixteenth_idx % chord.len();
+        let arp_step = SYNTH_ARP_STEPS[sixteenth_idx];
+        let active_arp_idx = if arp_step >= 0 { (arp_step as usize) % chord.len() } else { usize::MAX };
         for (n_idx, &semi) in chord.iter().enumerate() {
             let octave_mul = if family == GenreSynthFamily::PopSynthElectronic { 2.0 } else { 1.0 };
             let hz = semitone_hz(chord_root * octave_mul, semi);
-            gtr_phases[n_idx] = (gtr_phases[n_idx] + 2.0 * PI * hz / srf) % (2.0 * PI);
+            let g_dt = (hz / srf).clamp(1e-5, 0.45);
+            gtr_phases[n_idx] = (gtr_phases[n_idx] + g_dt) % 1.0;
             let p = gtr_phases[n_idx];
+            let w = 2.0 * PI * p;
             let pluck = match family {
                 GenreSynthFamily::PopSynthElectronic => {
-                    // Shimmering 16th-note arpeggio pluck
+                    // Warm glassy synthpop FM-bell + filtered analog pluck (zero harsh buzzer!)
                     if n_idx == active_arp_idx {
-                        ((p / PI) - 1.0) * 0.45 * (-sixteenth_pos * 6.5).exp()
+                        let attack = (sixteenth_pos * 18.0).min(1.0);
+                        let decay = (-sixteenth_pos * 5.4).exp();
+                        let fm_bell = (w + (w * 2.0).sin() * 0.55 * (-sixteenth_pos * 9.0).exp()).sin();
+                        let warm_saw = poly_blep_saw(p, g_dt) * 0.25;
+                        (fm_bell * 0.72 + warm_saw) * attack * decay * 0.34 * sec_arp_lvl
                     } else {
                         0.0
                     }
                 }
                 GenreSynthFamily::RockBluesMetal => {
-                    // Overdriven crunch power chord rhythm
-                    let drive = ((p.sin() + (p * 2.0).sin() * 0.5 + (p * 3.0).sin() * 0.25) * 2.4).tanh();
+                    let drive = ((w.sin() + (w * 2.0).sin() * 0.5 + poly_blep_saw(p, g_dt) * 0.35) * 2.0).tanh();
                     let strum_env = 0.35 + 0.65 * (-eighth_pos * 3.5).exp();
-                    drive * strum_env * 0.28
+                    drive * strum_env * 0.26 * sec_arp_lvl
                 }
                 GenreSynthFamily::FolkAcousticCountry => {
-                    // Warm acoustic strum on 1, 2-and, 3, 4-and
                     let strum = (-eighth_pos * 4.8).exp();
-                    (p.sin() * 0.6 + (p * 2.0).sin() * 0.25 + (p * 3.0).sin() * 0.12) * strum * 0.28
+                    (w.sin() * 0.62 + (w * 2.0).sin() * 0.24 + (w * 3.0).sin() * 0.10) * strum * 0.28 * sec_arp_lvl
                 }
                 GenreSynthFamily::AfrobeatsAmapiano => {
-                    // Highlife muted interlocking clean guitar plucks
-                    if n_idx == active_arp_idx && matches!(sixteenth_idx, 0 | 2 | 5 | 8 | 11 | 14) {
-                        (p.sin() * 0.7 + (p * 2.0).sin() * 0.3) * (-sixteenth_pos * 8.0).exp() * 0.38
+                    if n_idx == (sixteenth_idx % chord.len()) && matches!(sixteenth_idx, 0 | 2 | 5 | 8 | 11 | 14) {
+                        (w.sin() * 0.72 + (w * 2.0).sin() * 0.28) * (-sixteenth_pos * 7.5).exp() * 0.36 * sec_arp_lvl
                     } else {
                         0.0
                     }
                 }
                 _ => {
-                    if n_idx == active_arp_idx {
-                        (p.sin() * 0.75 + (p * 2.0).sin() * 0.25) * (-eighth_pos * 5.0).exp() * 0.25
+                    if n_idx == (sixteenth_idx % chord.len()) {
+                        (w.sin() * 0.75 + (w * 2.0).sin() * 0.25) * (-eighth_pos * 5.0).exp() * 0.24 * sec_arp_lvl
                     } else {
                         0.0
                     }
@@ -437,25 +537,46 @@ pub fn render_genre_instrument_stems(
             g_l += pluck * lr_bias;
             g_r += pluck * (1.0 - lr_bias);
         }
-        let gl = gtr_lp.process(0, g_l);
-        let gr = gtr_lp.process(1, g_r);
+
+        // Tempo-synced dotted-eighth ping-pong echo on synthpop arpeggios for lush stereo space
+        let (gl_raw, gr_raw) = if family == GenreSynthFamily::PopSynthElectronic {
+            let tap_l = arp_delay_l[arp_dl_idx];
+            let tap_r = arp_delay_r[arp_dr_idx];
+            arp_delay_l[arp_dl_idx] = (g_l + tap_r * 0.38).clamp(-0.95, 0.95);
+            arp_delay_r[arp_dr_idx] = (g_r + tap_l * 0.38).clamp(-0.95, 0.95);
+            arp_dl_idx = (arp_dl_idx + 1) % delay_l_len;
+            arp_dr_idx = (arp_dr_idx + 1) % delay_r_len;
+            (g_l + tap_l * 0.42, g_r + tap_r * 0.42)
+        } else {
+            (g_l, g_r)
+        };
+
+        let gtr_cutoff = if family == GenreSynthFamily::PopSynthElectronic {
+            900.0 + sec_brightness * 2800.0
+        } else {
+            3600.0
+        };
+        let (g_lp_l, g_lp_r) = gtr_analog_lp.process_stereo(gl_raw, gr_raw, gtr_cutoff, srf);
+        let gl = gtr_vox_notch.process(0, g_lp_l).clamp(-0.92, 0.92);
+        let gr = gtr_vox_notch.process(1, g_lp_r).clamp(-0.92, 0.92);
         guitar.samples[f * 2] = gl;
         guitar.samples[f * 2 + 1] = gr;
 
-        // 4. Stereo Atmospheric Pad / Ambience FX
+        // 4. Wide Atmospheric Shimmer Pad (`ambience_fx`)
         let mut p_l = 0.0f32;
         let mut p_r = 0.0f32;
-        let lfo = 0.5 + 0.5 * (2.0 * PI * 0.22 * t).sin();
+        let lfo = 0.5 + 0.5 * (2.0 * PI * 0.18 * t).sin();
+        let pad_gain = 0.12 + 0.08 * sec_brightness;
         for (n_idx, &semi) in chord.iter().enumerate() {
             let hz = semitone_hz(chord_root * 0.5, semi);
             pad_phases[n_idx] = (pad_phases[n_idx] + 2.0 * PI * hz / srf) % (2.0 * PI);
-            let s = pad_phases[n_idx].sin() * 0.14;
+            let s = (pad_phases[n_idx].sin() * 0.72 + (pad_phases[n_idx] * 2.0).sin() * 0.28) * pad_gain;
             if n_idx % 2 == 0 {
-                p_l += s * (0.4 + 0.6 * lfo);
-                p_r += s * (0.4 + 0.6 * (1.0 - lfo));
+                p_l += s * (0.35 + 0.65 * lfo);
+                p_r += s * (0.35 + 0.65 * (1.0 - lfo));
             } else {
-                p_l += s * (0.4 + 0.6 * (1.0 - lfo));
-                p_r += s * (0.4 + 0.6 * lfo);
+                p_l += s * (0.35 + 0.65 * (1.0 - lfo));
+                p_r += s * (0.35 + 0.65 * lfo);
             }
         }
         let al = pad_lp.process(0, p_l);
@@ -464,8 +585,8 @@ pub fn render_genre_instrument_stems(
         ambience_fx.samples[f * 2 + 1] = ar;
 
         // 5. Balanced instrumental bed
-        combined_bed.samples[f * 2] = (b_filt * 0.48 + kl * 0.32 + gl * 0.30 + al * 0.22).tanh() * 0.92;
-        combined_bed.samples[f * 2 + 1] = (b_filt * 0.48 + kr * 0.32 + gr * 0.30 + ar * 0.22).tanh() * 0.92;
+        combined_bed.samples[f * 2] = (b_out * 0.48 + kl * 0.34 + gl * 0.28 + al * 0.22).tanh() * 0.92;
+        combined_bed.samples[f * 2 + 1] = (b_out * 0.48 + kr * 0.34 + gr * 0.28 + ar * 0.22).tanh() * 0.92;
     }
 
     GenreInstrumentStems {

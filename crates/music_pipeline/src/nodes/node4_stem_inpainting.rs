@@ -373,35 +373,67 @@ impl VirtuosoStemInpaintingNode {
 
             let solo_duration = (solo_bars as f32 * 4.0 * 60.0) / state.bpm.max(40) as f32;
             let drum_fills = UniversalDrumSynthesizer::generate_groove(&state.genre, state.bpm, solo_duration);
-            let inpainted_d = splice_stem(&drums_buf, &drum_fills, start_bar, state.bpm, 4);
+            let mut inpainted_d = splice_stem(&drums_buf, &drum_fills, start_bar, state.bpm, 4);
+
+            // Apply musical section dynamics to drums on non-Reggae songs:
+            // softer intro pickup (0-7%) and atmospheric Bridge drop-back (76-89%) so sections breathe!
+            if !is_reggae_style && dur_secs >= 20.0 {
+                let d_frames = inpainted_d.frame_count();
+                let d_ch = inpainted_d.channels.max(1) as usize;
+                for f in 0..d_frames {
+                    let frac = f as f32 / d_frames.max(1) as f32;
+                    let gain = if frac < 0.06 {
+                        0.28 + (frac / 0.06) * 0.55
+                    } else if (0.76..0.89).contains(&frac) {
+                        // Dramatic bridge pullback ("Let the drums drop back...")
+                        0.22
+                    } else if frac >= 0.93 {
+                        ((1.0 - frac) / 0.07).clamp(0.0, 1.0)
+                    } else if (0.36..0.64).contains(&frac) {
+                        1.08 // Full chorus punch
+                    } else {
+                        0.84 // Intimate verse pocket
+                    };
+                    for c in 0..d_ch {
+                        inpainted_d.samples[f * d_ch + c] =
+                            (inpainted_d.samples[f * d_ch + c] * gain).clamp(-0.96, 0.96);
+                    }
+                }
+            }
             (inpainted_g, inpainted_d)
         };
 
         // Derive complementary 8-channel DAW stems for full WebAudio console control
         let keys_synths_buf = other_buf.clone();
         let mut percussion_fills_buf = AudioBuffer::new(sr, inpainted_drums.channels, dur_secs);
-        let mut perc_hp = StemFilter::highpass(3200.0, 0.707, inpainted_drums.channels as usize, sr as f32);
+        let mut perc_hp = StemFilter::highpass(3600.0, 0.707, inpainted_drums.channels as usize, sr as f32);
         let d_ch = inpainted_drums.channels.max(1) as usize;
         for f in 0..inpainted_drums.frame_count().min(percussion_fills_buf.frame_count()) {
             for c in 0..d_ch {
                 let x = inpainted_drums.samples[f * d_ch + c];
-                percussion_fills_buf.samples[f * d_ch + c] = (perc_hp.process_sample(c, x) * 0.65).clamp(-0.95, 0.95);
+                percussion_fills_buf.samples[f * d_ch + c] = (perc_hp.process_sample(c, x) * 0.55).clamp(-0.95, 0.95);
             }
         }
 
-        let mut ambience_fx_buf = AudioBuffer::new(sr, other_buf.channels, dur_secs);
-        let o_ch = other_buf.channels.max(1) as usize;
-        for f in 0..other_buf.frame_count().min(ambience_fx_buf.frame_count()) {
-            if o_ch >= 2 {
-                let l = other_buf.samples[f * o_ch];
-                let r = other_buf.samples[f * o_ch + 1];
-                let side = (l - r) * 0.65;
-                ambience_fx_buf.samples[f * o_ch] = side.clamp(-0.95, 0.95);
-                ambience_fx_buf.samples[f * o_ch + 1] = (-side).clamp(-0.95, 0.95);
-            } else {
-                ambience_fx_buf.samples[f] = (other_buf.samples[f] * 0.30).clamp(-0.95, 0.95);
+        // Preserve Node 2's genuine stereo atmospheric ambience_fx stem when already synthesized!
+        let ambience_fx_buf = if let Some(existing_amb) = load_existing_stem(STEM_AMBIENCE_FX) {
+            existing_amb
+        } else {
+            let mut derived_amb = AudioBuffer::new(sr, other_buf.channels, dur_secs);
+            let o_ch = other_buf.channels.max(1) as usize;
+            for f in 0..other_buf.frame_count().min(derived_amb.frame_count()) {
+                if o_ch >= 2 {
+                    let l = other_buf.samples[f * o_ch];
+                    let r = other_buf.samples[f * o_ch + 1];
+                    let side = (l - r) * 0.65;
+                    derived_amb.samples[f * o_ch] = side.clamp(-0.95, 0.95);
+                    derived_amb.samples[f * o_ch + 1] = (-side).clamp(-0.95, 0.95);
+                } else {
+                    derived_amb.samples[f] = (other_buf.samples[f] * 0.30).clamp(-0.95, 0.95);
+                }
             }
-        }
+            derived_amb
+        };
 
         let vocal_ref = state
             .get_stem(STEM_RASPY_TENOR_VOCALS)
@@ -410,13 +442,13 @@ impl VirtuosoStemInpaintingNode {
         let mut backing_harmonies_buf = AudioBuffer::new(sr, 2, dur_secs);
         if let Some(vbuf) = vocal_ref {
             let v_ch = vbuf.channels.max(1) as usize;
-            let delay_frames = ((0.018 * sr as f32) as usize).max(1);
+            // Extract genuine stereo-side vocal harmony & lush room shimmer (zero inverted-phase comb slapback on mono verses!)
             for f in 0..vbuf.frame_count().min(backing_harmonies_buf.frame_count()) {
-                let df = f.saturating_sub(delay_frames);
                 let vl = vbuf.samples[f * v_ch];
-                let vr = vbuf.samples[df * v_ch + (1 % v_ch)];
-                backing_harmonies_buf.samples[f * 2] = (vr * 0.30).clamp(-0.95, 0.95);
-                backing_harmonies_buf.samples[f * 2 + 1] = (-vl * 0.25 + vr * 0.15).clamp(-0.95, 0.95);
+                let vr = vbuf.samples[f * v_ch + (1 % v_ch)];
+                let side = (vl - vr) * 0.65;
+                backing_harmonies_buf.samples[f * 2] = side.clamp(-0.92, 0.92);
+                backing_harmonies_buf.samples[f * 2 + 1] = (-side).clamp(-0.92, 0.92);
             }
         }
 
