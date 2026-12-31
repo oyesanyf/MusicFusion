@@ -141,6 +141,31 @@ struct HfApiItem {
     pipeline_tag: Option<String>,
 }
 
+/// Recursively checks whether a local HF cache directory actually contains downloaded model weights
+/// (prevents empty/failed download stub folders from falsely reporting `cached = true`).
+fn dir_contains_model_weights(dir: &Path, max_depth: usize) -> bool {
+    if !dir.is_dir() {
+        return false;
+    }
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return false;
+    };
+    for entry in entries.flatten() {
+        let p = entry.path();
+        if p.is_file() {
+            if let Some(ext) = p.extension().and_then(|e| e.to_str()) {
+                let low = ext.to_ascii_lowercase();
+                if matches!(low.as_str(), "safetensors" | "bin" | "gguf" | "pt" | "pth" | "onnx") {
+                    return true;
+                }
+            }
+        } else if p.is_dir() && max_depth > 0 && dir_contains_model_weights(&p, max_depth - 1) {
+            return true;
+        }
+    }
+    false
+}
+
 /// Checks standard Hugging Face cache directory conventions inside `models_dir`.
 pub fn is_hf_repo_cached(repo_id: &str, models_dir: &Path) -> bool {
     let sanitized = repo_id.replace('/', "--");
@@ -150,7 +175,7 @@ pub fn is_hf_repo_cached(repo_id: &str, models_dir: &Path) -> bool {
     let short_dir = models_dir.join(repo_id.split('/').next_back().unwrap_or(repo_id));
     [direct_hub, flat_hub, named, short_dir]
         .iter()
-        .any(|p| p.exists())
+        .any(|p| dir_contains_model_weights(p, 4))
 }
 
 /// Resolves the open-weight checkpoint root directory (`MUSIC_MODELS_DIR` -> `HF_HOME` -> `D:\music\models` on Windows).

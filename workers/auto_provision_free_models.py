@@ -227,15 +227,20 @@ def resolve_hf_home() -> Path:
 
 def is_hf_cached(repo_id: str, hf_home: Path) -> bool:
     sanitized = repo_id.replace("/", "--")
-    return any(
-        p.exists()
-        for p in (
-            hf_home / "hub" / f"models--{sanitized}",
-            hf_home / f"models--{sanitized}",
-            hf_home / repo_id.replace("/", "_"),
-            hf_home / repo_id.split("/")[-1],
-        )
-    )
+    weight_exts = (".safetensors", ".bin", ".gguf", ".pt", ".pth", ".onnx")
+    for base in (
+        hf_home / "hub" / f"models--{sanitized}",
+        hf_home / f"models--{sanitized}",
+        hf_home / repo_id.replace("/", "_"),
+        hf_home / repo_id.split("/")[-1],
+    ):
+        if not base.is_dir():
+            continue
+        for root, _, files in os.walk(base):
+            for fname in files:
+                if fname.lower().endswith(weight_exts):
+                    return True
+    return False
 
 
 def provision_free_hf_music_model(
@@ -263,6 +268,9 @@ def provision_free_hf_music_model(
         return {"repo": candidates[0], "hf_home": str(hf_home), "status": "would_download", "cached": False}
 
     errors: List[str] = []
+    # Disable Xet requirement & Windows symlink noise strictly in this process so HTTPS downloads work out-of-the-box
+    os.environ.setdefault("HF_HUB_DISABLE_XET", "1")
+    os.environ.setdefault("HF_HUB_DISABLE_SYMLINKS_WARNING", "1")
     try:
         from huggingface_hub import snapshot_download
     except Exception as exc:
@@ -272,7 +280,12 @@ def provision_free_hf_music_model(
     for repo in candidates:
         try:
             print(f"  [hf pull] Downloading free open-weight music checkpoint '{repo}' into '{hf_home}'...", flush=True)
-            local_path = snapshot_download(repo_id=repo, cache_dir=str(hf_home / "hub"))
+            # Only fetch safetensors/config files (skip duplicate legacy pytorch_model.bin / flax / tf weights)
+            local_path = snapshot_download(
+                repo_id=repo,
+                cache_dir=str(hf_home / "hub"),
+                ignore_patterns=["*.h5", "*.ot", "*.msgpack", "pytorch_model.bin", "*.fp16.bin"],
+            )
             return {"repo": repo, "hf_home": str(hf_home), "status": "downloaded", "cached": True, "path": str(local_path)}
         except Exception as exc:
             errors.append(f"{repo}: {exc}")

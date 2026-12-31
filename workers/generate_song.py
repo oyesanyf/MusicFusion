@@ -69,13 +69,20 @@ def release_cuda_cache() -> None:
 
 def is_repo_cached_locally(repo_id: str, hf_home: Path) -> bool:
     sanitized = repo_id.replace("/", "--")
+    weight_exts = (".safetensors", ".bin", ".gguf", ".pt", ".pth", ".onnx")
     candidates = [
         hf_home / "hub" / f"models--{sanitized}",
         hf_home / f"models--{sanitized}",
         hf_home / repo_id.replace("/", "_"),
         hf_home / repo_id.split("/")[-1],
     ]
-    return any(p.exists() for p in candidates)
+    for base in candidates:
+        if not base.is_dir():
+            continue
+        for _, _, files in os.walk(base):
+            if any(f.lower().endswith(weight_exts) for f in files):
+                return True
+    return False
 
 
 def write_stereo_wav_48k(out_path: Path, samples, src_sr: int) -> None:
@@ -313,10 +320,16 @@ def main() -> int:
 
     if not is_repo_cached_locally(args.model, hf_home) and args.auto_download:
         try:
+            os.environ.setdefault("HF_HUB_DISABLE_XET", "1")
+            os.environ.setdefault("HF_HUB_DISABLE_SYMLINKS_WARNING", "1")
             from huggingface_hub import snapshot_download
 
             (hf_home / "hub").mkdir(parents=True, exist_ok=True)
-            snapshot_download(repo_id=args.model, cache_dir=str(hf_home / "hub"))
+            snapshot_download(
+                repo_id=args.model,
+                cache_dir=str(hf_home / "hub"),
+                ignore_patterns=["*.h5", "*.ot", "*.msgpack", "pytorch_model.bin", "*.fp16.bin"],
+            )
         except Exception as dl_exc:
             sys.stderr.write(f"Auto-download of '{args.model}' failed: {dl_exc}\n")
             release_cuda_cache()

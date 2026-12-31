@@ -187,6 +187,8 @@ impl UvBridge {
         let _ = std::fs::create_dir_all(&self.hf_home);
         cmd.env("HF_HOME", &self.hf_home);
         cmd.env("HUGGINGFACE_HUB_CACHE", self.hf_home.join("hub"));
+        cmd.env("HF_HUB_DISABLE_XET", "1");
+        cmd.env("HF_HUB_DISABLE_SYMLINKS_WARNING", "1");
         cmd.env("PYTHONIOENCODING", "utf-8");
         cmd.env("TOKENIZERS_PARALLELISM", "false");
     }
