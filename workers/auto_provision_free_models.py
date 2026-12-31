@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Zero-touch free model auto-provisioner for MusicFusion (Ollama + Open-Weight Hugging Face).
+r"""Zero-touch free model auto-provisioner for MusicFusion (Ollama + Open-Weight Hugging Face).
 
 Strictly obeys:
 1. Dynamic Available Memory Law: sizes free Ollama models strictly against live free RAM
@@ -248,28 +248,35 @@ def provision_free_hf_music_model(
     hf_home = resolve_hf_home()
     free_vram_gb = free_vram_mb / 1024.0
     if explicit_repo:
-        repo = explicit_repo.strip()
+        candidates = [explicit_repo.strip()]
     elif commercial_only:
-        repo = "ACE-Step/acestep-v15-turbo" if (free_vram_gb >= 3.8 or free_ram_gb >= 12.0) else "stabilityai/stable-audio-open-small"
+        candidates = ["ACE-Music/Ace-Step1.5", "ACE-Music/ACE-Step-v1-3.5B", "stabilityai/stable-audio-open-small"]
     else:
-        # `facebook/musicgen-small` runs immediately with installed `transformers` + `torch` on 1.5+ GB VRAM or CPU RAM
-        repo = "facebook/musicgen-small" if free_vram_gb < 4.0 else "ACE-Step/acestep-v15-turbo"
+        # Prioritize verified ungated open-weight checkpoints runnable immediately via installed `transformers`
+        candidates = ["facebook/musicgen-small", "facebook/musicgen-medium", "ACE-Music/Ace-Step1.5"]
 
-    cached = is_hf_cached(repo, hf_home)
-    if cached:
-        return {"repo": repo, "hf_home": str(hf_home), "status": "already_cached", "cached": True}
+    for repo in candidates:
+        if is_hf_cached(repo, hf_home):
+            return {"repo": repo, "hf_home": str(hf_home), "status": "already_cached", "cached": True}
+
     if dry_run:
-        return {"repo": repo, "hf_home": str(hf_home), "status": "would_download", "cached": False}
+        return {"repo": candidates[0], "hf_home": str(hf_home), "status": "would_download", "cached": False}
 
+    errors: List[str] = []
     try:
         from huggingface_hub import snapshot_download
-
-        (hf_home / "hub").mkdir(parents=True, exist_ok=True)
-        print(f"  [hf pull] Downloading free open-weight music checkpoint '{repo}' into '{hf_home}'...", flush=True)
-        local_path = snapshot_download(repo_id=repo, cache_dir=str(hf_home / "hub"))
-        return {"repo": repo, "hf_home": str(hf_home), "status": "downloaded", "cached": True, "path": str(local_path)}
     except Exception as exc:
-        return {"repo": repo, "hf_home": str(hf_home), "status": f"error: {exc}", "cached": False}
+        return {"repo": candidates[0], "hf_home": str(hf_home), "status": f"error: {exc}", "cached": False}
+
+    (hf_home / "hub").mkdir(parents=True, exist_ok=True)
+    for repo in candidates:
+        try:
+            print(f"  [hf pull] Downloading free open-weight music checkpoint '{repo}' into '{hf_home}'...", flush=True)
+            local_path = snapshot_download(repo_id=repo, cache_dir=str(hf_home / "hub"))
+            return {"repo": repo, "hf_home": str(hf_home), "status": "downloaded", "cached": True, "path": str(local_path)}
+        except Exception as exc:
+            errors.append(f"{repo}: {exc}")
+    return {"repo": candidates[0], "hf_home": str(hf_home), "status": f"error: {'; '.join(errors)}", "cached": False}
 
 
 def main() -> int:

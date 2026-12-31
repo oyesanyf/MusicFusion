@@ -98,7 +98,6 @@ struct OllamaTagItem {
 pub struct OllamaLifecycleManager {
     endpoint: String,
     probe_client: Client,
-    http_client: Client,
     pull_client: Client,
 }
 
@@ -120,13 +119,6 @@ impl OllamaLifecycleManager {
             .build()
             .unwrap_or_default();
 
-        let http_client = Client::builder()
-            .no_proxy()
-            .connect_timeout(Duration::from_secs(3))
-            .timeout(Duration::from_secs(30))
-            .build()
-            .unwrap_or_default();
-
         // Dedicated long-running streaming pull client (30 min cap so multi-GB GGUF pulls never abort at 30s)
         let pull_client = Client::builder()
             .no_proxy()
@@ -138,7 +130,6 @@ impl OllamaLifecycleManager {
         Self {
             endpoint: ep,
             probe_client,
-            http_client,
             pull_client,
         }
     }

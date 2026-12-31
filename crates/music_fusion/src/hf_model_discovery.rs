@@ -463,13 +463,11 @@ impl HfModelDiscoveryEngine {
     pub fn recommend_free_local_music_model(mem: &SystemMemory, commercial_only: bool) -> String {
         if commercial_only {
             if mem.gpu_vram_free_gb >= 3.8 || mem.free_ram_gb >= 12.0 {
-                return "ACE-Step/acestep-v15-turbo".to_string();
+                return "ACE-Music/Ace-Step1.5".to_string();
             }
             return "stabilityai/stable-audio-open-small".to_string();
         }
-        if mem.gpu_vram_free_gb >= 4.0 {
-            "ACE-Step/acestep-v15-turbo".to_string()
-        } else if mem.gpu_vram_free_gb >= 1.5 || mem.free_ram_gb >= 8.0 {
+        if mem.gpu_vram_free_gb >= 1.4 || mem.free_ram_gb >= 8.0 {
             "facebook/musicgen-small".to_string()
         } else {
             "InternalPureRust/MelodicVocoder".to_string()
