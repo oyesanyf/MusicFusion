@@ -71,6 +71,46 @@ async fn main() -> anyhow::Result<()> {
         return Ok(());
     }
 
+    // 1b2. Auto-Provision Free Local Ollama Models (+ optional free open-weight music model)
+    if args.auto_provision {
+        println!("⚡ Auto-Provisioning Free Local Ollama & Open-Weight Models (Dynamic Available Memory Law)...");
+        let mem = music_fusion::memory::SystemMemory::detect_live();
+        mem.print_telemetry();
+        let mgr = music_fusion::OllamaLifecycleManager::new(&args.ollama_host);
+        let snap = mgr.auto_provision_free_models(&mem, true, true).await?;
+        println!("🦙 Ollama ({}): {}", snap.endpoint, snap.message);
+        for item in &snap.planned_models {
+            println!(
+                "   • [{}] {}: {} ({:.0}%)",
+                item.status_text, item.role, item.model, item.progress_pct
+            );
+        }
+        let rec_music = music_fusion::HfModelDiscoveryEngine::recommend_free_local_music_model(
+            &mem,
+            args.commercial_only,
+        );
+        let models_dir = music_fusion::default_models_cache_dir();
+        if !rec_music.starts_with("InternalPureRust/")
+            && !music_fusion::is_hf_repo_cached(&rec_music, &models_dir)
+        {
+            println!(
+                "🎵 Provisioning free open-weight local music model '{}' into {}...",
+                rec_music,
+                models_dir.display()
+            );
+            let bridge = music_pipeline::python_bridge::UvBridge::new();
+            match bridge.pull_hf_checkpoint(&std::path::PathBuf::from(".venv"), &rec_music, 1800).await {
+                Ok(p) => println!("✅ Cached '{}' at {}", rec_music, p.display()),
+                Err(e) => println!("⚠️  Deferred open-weight music download ({}): {}", rec_music, e),
+            }
+        } else {
+            println!("🎵 Free open-weight local music engine ready: {}", rec_music);
+        }
+        if !args.create_hit && !args.create_reggae_anthem && !args.serve {
+            return Ok(());
+        }
+    }
+
     // 1c. Pull open-weight Hugging Face synthesis or Nimble decision checkpoint into HF_HOME
     if let Some(repo) = args.pull_model.as_ref().or(args.pull_decision_model.as_ref()) {
         let entry = music_fusion::hf_model_discovery::HfModelDiscoveryEngine::resolve_model_entry(repo);

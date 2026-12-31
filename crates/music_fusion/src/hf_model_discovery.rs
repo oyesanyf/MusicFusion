@@ -401,7 +401,9 @@ impl HfModelDiscoveryEngine {
             "stable-audio" | "stable-audio-small" => Some("stabilityai/stable-audio-open-small"),
             "stable-audio-1.0" | "stable-audio-open" => Some("stabilityai/stable-audio-open-1.0"),
             "stable-audio-3" | "stable-audio-3.0" => Some("stabilityai/stable-audio-3-medium"),
-            "musicgen" | "musicgen-large" => Some("facebook/musicgen-large"),
+            "musicgen-small" | "musicgen-fast" => Some("facebook/musicgen-small"),
+            "musicgen-medium" | "musicgen" => Some("facebook/musicgen-medium"),
+            "musicgen-large" => Some("facebook/musicgen-large"),
             "magenta" | "magenta-realtime-2" => Some("google/magenta-realtime-2"),
             "nimble" | "nimble-9b" | "bespoke-nimble-9b" => Some("bespokelabs/Bespoke-Nimble-9B"),
             "nimble-v3" | "nimble-9b-v3" => Some("bespokelabs/Bespoke-Nimble-9B-v3"),
@@ -455,6 +457,23 @@ impl HfModelDiscoveryEngine {
             || Self::curated_builtins()
                 .iter()
                 .any(|e| e.id.eq_ignore_ascii_case(trimmed))
+    }
+
+    /// Selects the highest-impact 100% free open-weight local music model that fits live free RAM/VRAM.
+    pub fn recommend_free_local_music_model(mem: &SystemMemory, commercial_only: bool) -> String {
+        if commercial_only {
+            if mem.gpu_vram_free_gb >= 3.8 || mem.free_ram_gb >= 12.0 {
+                return "ACE-Step/acestep-v15-turbo".to_string();
+            }
+            return "stabilityai/stable-audio-open-small".to_string();
+        }
+        if mem.gpu_vram_free_gb >= 4.0 {
+            "ACE-Step/acestep-v15-turbo".to_string()
+        } else if mem.gpu_vram_free_gb >= 1.5 || mem.free_ram_gb >= 8.0 {
+            "facebook/musicgen-small".to_string()
+        } else {
+            "InternalPureRust/MelodicVocoder".to_string()
+        }
     }
 
     pub fn resolve_model_entry(query: &str) -> Option<HfModelEntry> {
@@ -795,7 +814,39 @@ impl HfModelDiscoveryEngine {
                 "Next-gen clean instrumental composition and acoustic arrangement beds",
             ),
 
-            // === Family 8: Meta MusicGen Large (3.3B) ===
+            // === Family 8: Meta MusicGen (Small 300M / Medium 1.5B / Large 3.3B — Zero API Key) ===
+            builtin(
+                "facebook/musicgen-small",
+                "Meta MusicGen Small (300M Fast Free Local Neural Audio)",
+                "MusicGen",
+                "text-to-audio",
+                STAGE_GROOVE,
+                1.5,
+                0.0,
+                4.0,
+                true,
+                ModelLicenseTier::CcByNc4,
+                97.2,
+                2_400_000,
+                9_200,
+                "Fast 300M free open-weight stereo music generator running cleanly on 1.5 GB VRAM or CPU RAM via transformers (CC-BY-NC-4.0)",
+            ),
+            builtin(
+                "facebook/musicgen-medium",
+                "Meta MusicGen Medium (1.5B Studio Local Neural Audio)",
+                "MusicGen",
+                "text-to-audio",
+                STAGE_GROOVE,
+                3.5,
+                2.0,
+                8.0,
+                true,
+                ModelLicenseTier::CcByNc4,
+                96.4,
+                1_600_000,
+                7_400,
+                "Balanced 1.5B free open-weight stereo neural music generator running on 4 GB VRAM or high-RAM CPU (CC-BY-NC-4.0)",
+            ),
             builtin(
                 "facebook/musicgen-large",
                 "Meta MusicGen Large (3.3B Text-to-Instrumental)",

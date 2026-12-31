@@ -43,6 +43,7 @@ pub struct GenerateSongArgs {
     pub key_signature: String,
     pub lora_adapter_path: Option<PathBuf>,
     pub commercial_only: bool,
+    pub auto_download: bool,
     pub device: String,
 }
 
@@ -58,6 +59,7 @@ impl Default for GenerateSongArgs {
             key_signature: "A Major".to_string(),
             lora_adapter_path: None,
             commercial_only: false,
+            auto_download: true,
             device: "auto".to_string(),
         }
     }
@@ -187,6 +189,40 @@ impl UvBridge {
         cmd.env("HUGGINGFACE_HUB_CACHE", self.hf_home.join("hub"));
         cmd.env("PYTHONIOENCODING", "utf-8");
         cmd.env("TOKENIZERS_PARALLELISM", "false");
+    }
+
+    /// Checks whether a Python interpreter has a given module installed silently (zero console popup).
+    pub fn python_has_module(py_bin: &Path, module: &str) -> bool {
+        let mut cmd = Command::new(py_bin);
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            cmd.creation_flags(CREATE_NO_WINDOW);
+        }
+        cmd.args(["-c", &format!("import {}", module)])
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .status()
+            .map(|s| s.success())
+            .unwrap_or(false)
+    }
+
+    /// Resolves the best Python interpreter that actually has ML packages (`huggingface_hub` / `torch`),
+    /// checking `.venv` first and gracefully preferring host Python if `.venv` is unpopulated.
+    pub fn resolve_ml_python(&self, venv_dir: &Path, required_module: &str) -> Option<PathBuf> {
+        let venv_py = self.bootstrap_environment(venv_dir).ok();
+        if let Some(ref vp) = venv_py {
+            if Self::python_has_module(vp, required_module) {
+                return Some(vp.clone());
+            }
+        }
+        if let Some(host_py) = Self::detect_host_python() {
+            if Self::python_has_module(&host_py, required_module) {
+                return Some(host_py);
+            }
+            return venv_py.or(Some(host_py));
+        }
+        venv_py
     }
 
     /// Creates or reuses the isolated `.venv` using `uv` (or Python 3.12 `-m venv` fallback).
@@ -340,9 +376,7 @@ impl UvBridge {
         }
 
         let py_bin = self
-            .bootstrap_environment(venv_dir)
-            .ok()
-            .or_else(Self::detect_host_python)
+            .resolve_ml_python(venv_dir, "huggingface_hub")
             .ok_or_else(|| PipelineError::SubprocessError {
                 stage: "hf_pull".to_string(),
                 message: "No Python runtime found for huggingface_hub snapshot download".to_string(),
@@ -429,6 +463,9 @@ print(path)
         }
         if args.commercial_only {
             cmd.arg("--commercial-only");
+        }
+        if args.auto_download {
+            cmd.arg("--auto-download");
         }
 
         let child = cmd.spawn().map_err(|e| PipelineError::SubprocessError {

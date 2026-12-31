@@ -190,6 +190,9 @@ impl OllamaClient {
 
         if res.status() == reqwest::StatusCode::NOT_FOUND {
             let tags = self.list_installed_tags().await.unwrap_or_default();
+            // Auto-trigger non-blocking background pull of the missing free Ollama model
+            let mgr = crate::ollama_lifecycle::OllamaLifecycleManager::new(&self.endpoint);
+            mgr.trigger_model_pull_background(model).await;
             return Err(FusionError::ModelNotFound {
                 model: model.to_string(),
                 available: tags,

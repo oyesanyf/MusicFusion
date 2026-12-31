@@ -42,7 +42,7 @@ SUPPORTED_OPEN_WEIGHT_FAMILIES = {
     "diffrhythm2": ("ASLP-lab/DiffRhythm2",),
     "muse": ("openmusic/Muse",),
     "stable-audio": ("stabilityai/stable-audio-open-small", "stabilityai/stable-audio-open-1.0", "stabilityai/stable-audio-3-medium"),
-    "musicgen": ("facebook/musicgen-large",),
+    "musicgen": ("facebook/musicgen-small", "facebook/musicgen-medium", "facebook/musicgen-large"),
     "magenta": ("google/magenta-realtime-2",),
 }
 
@@ -155,15 +155,18 @@ def render_musicgen_transformers(
     lora_path: Optional[Path],
     hf_home: Path,
     out_dir: Path,
+    allow_download: bool = False,
 ) -> bool:
     import torch
     from transformers import AutoProcessor, MusicgenForConditionalGeneration
 
-    processor = AutoProcessor.from_pretrained(model_id, cache_dir=str(hf_home / "hub"), local_files_only=True)
+    cache_hub = str(hf_home / "hub")
+    local_only = not allow_download
+    processor = AutoProcessor.from_pretrained(model_id, cache_dir=cache_hub, local_files_only=local_only)
     model = MusicgenForConditionalGeneration.from_pretrained(
         model_id,
-        cache_dir=str(hf_home / "hub"),
-        local_files_only=True,
+        cache_dir=cache_hub,
+        local_files_only=local_only,
         torch_dtype=torch.float16 if device == "cuda" else torch.float32,
     )
     if lora_path and lora_path.exists():
@@ -176,13 +179,15 @@ def render_musicgen_transformers(
     inputs = processor(text=[prompt_text], padding=True, return_tensors="pt")
     if device == "cuda":
         inputs = {k: v.to("cuda") for k, v in inputs.items()}
+    # MusicGen codec emits ~50 tokens/sec (capped cleanly at 1500 tokens = ~30s per pass)
     max_tokens = max(256, min(1500, int(duration_secs * 50)))
     with torch.no_grad():
-        audio_values = model.generate(**inputs, max_new_tokens=max_tokens)
+        audio_values = model.generate(**inputs, do_sample=True, guidance_scale=3.0, max_new_tokens=max_tokens)
     sr = getattr(model.config.audio_encoder, "sampling_rate", 32000)
     wav_np = audio_values[0].detach().cpu().numpy()
     write_stereo_wav_48k(out_dir / "yue_instrumentals.wav", wav_np, sr)
-    write_stereo_wav_48k(out_dir / "yue_vocals.wav", wav_np * 0.05, sr)
+    # Write quiet guide vocal marker; Node 2 overlays neural AvaNeural/AndrewNeural vocals when lyrics exist
+    write_stereo_wav_48k(out_dir / "yue_vocals.wav", wav_np * 0.0, sr)
     del model
     release_cuda_cache()
     return True
@@ -250,11 +255,14 @@ def main() -> int:
     parser.add_argument("--lora", type=str, default=None)
     parser.add_argument("--device", default="auto", choices=["auto", "cuda", "cpu"])
     parser.add_argument("--commercial-only", action="store_true")
+    parser.add_argument("--auto-download", action="store_true", help="Auto-download missing free open-weight HF checkpoint into HF_HOME")
     parser.add_argument("--check-env", action="store_true", help="Print runtime capability report and exit")
     args = parser.parse_args()
 
     model_lower = args.model.strip().lower()
-    allowed_aliases = frozenset(SUPPORTED_OPEN_WEIGHT_FAMILIES.keys()) | {"auto", "acestep", "yue"}
+    allowed_aliases = frozenset(SUPPORTED_OPEN_WEIGHT_FAMILIES.keys()) | {
+        "auto", "acestep", "yue", "musicgen-small", "musicgen-medium", "musicgen-large"
+    }
     if (
         not model_lower
         or ".." in model_lower
@@ -295,13 +303,24 @@ def main() -> int:
     genre_text = genre_path.read_text(encoding="utf-8") if genre_path.is_file() else "Modern Pop"
     lyrics_text = lyrics_path.read_text(encoding="utf-8") if lyrics_path.is_file() else ""
 
-    if not is_repo_cached_locally(args.model, hf_home):
+    if not is_repo_cached_locally(args.model, hf_home) and not args.auto_download:
         sys.stderr.write(
             f"Open-weight checkpoint '{args.model}' is not cached in '{hf_home}'. "
-            f"Pull it via CLI `--pull-model {args.model}` or UI Model Pull button.\n"
+            f"Pull it via CLI `--pull-model {args.model}` or `--auto-provision`, or pass `--auto-download`.\n"
         )
         release_cuda_cache()
         return 2
+
+    if not is_repo_cached_locally(args.model, hf_home) and args.auto_download:
+        try:
+            from huggingface_hub import snapshot_download
+
+            (hf_home / "hub").mkdir(parents=True, exist_ok=True)
+            snapshot_download(repo_id=args.model, cache_dir=str(hf_home / "hub"))
+        except Exception as dl_exc:
+            sys.stderr.write(f"Auto-download of '{args.model}' failed: {dl_exc}\n")
+            release_cuda_cache()
+            return 2
 
     device = args.device
     if device == "auto":
@@ -321,7 +340,14 @@ def main() -> int:
             )
         elif "musicgen" in model_lower or "magenta" in model_lower:
             ok = render_musicgen_transformers(
-                args.model, genre_text, args.max_duration, device, lora_path, hf_home, out_dir
+                args.model,
+                genre_text,
+                args.max_duration,
+                device,
+                lora_path,
+                hf_home,
+                out_dir,
+                allow_download=bool(args.auto_download),
             )
         else:
             ok = render_acestep_or_vocal_repo(

@@ -156,4 +156,8 @@ pub struct CliArgs {
     /// Discover and dynamically upgrade Hugging Face music and vocal models
     #[arg(long, alias = "discover-models")]
     pub update_models: bool,
+
+    /// Auto-provision free local Ollama models (memory-sized) and free open-weight music weights
+    #[arg(long, alias = "provision-free-models")]
+    pub auto_provision: bool,
 }

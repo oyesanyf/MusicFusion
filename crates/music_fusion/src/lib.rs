@@ -49,7 +49,9 @@ pub use memory::{
 pub use ollama_client::{
     ChatMessage, ChatOptions, ChatResponse, MissingModelGuidance, ModelTag, OllamaClient,
 };
-pub use ollama_lifecycle::{OllamaLifecycleManager, OllamaStatus};
+pub use ollama_lifecycle::{
+    FreeOllamaModelStatus, OllamaAutoProvisionSnapshot, OllamaLifecycleManager, OllamaStatus,
+};
 pub use originality_guard::{
     LegalOriginalityGuard, CHROMA_COSINE_CEILING, HOOK_NOTE_LIMIT, PLAGIARISM_BREACH_THRESHOLD,
     WAVEFORM_CORRELATION_CEILING,

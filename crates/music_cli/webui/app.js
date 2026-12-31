@@ -4395,29 +4395,110 @@ Grace and love shining forevermore!`
       });
     }
 
-    // Ollama Lifecycle Bootstrapper Button inside Settings
+    // Free Ollama & Open-Weight Auto-Provisioner Status Renderer + Live Poller
+    let provisionPollTimer = null;
+    function renderAutoProvisionSnapshot(data) {
+      const ol = data && data.ollama ? data.ollama : null;
+      const hf = data && data.hf_music ? data.hf_music : null;
+      const progEl = document.getElementById('ollama-provision-progress');
+      const pctEl = document.getElementById('ollama-provision-pct');
+      const labelEl = document.getElementById('ollama-provision-progress-label');
+      const listEl = document.getElementById('ollama-provision-models-list');
+
+      if (ol) {
+        const pct = typeof ol.current_progress_pct === 'number' ? Math.round(ol.current_progress_pct) : 0;
+        if (progEl) {
+          if (ol.in_progress && pct === 0) {
+            progEl.removeAttribute('value');
+          } else {
+            progEl.value = Math.max(0, Math.min(100, pct));
+          }
+        }
+        if (pctEl) {
+          pctEl.textContent = ol.in_progress
+            ? `${pct}% (${ol.current_model || ol.current_status || 'pulling'})`
+            : `${ol.ready_count || 0}/${ol.total_count || 0} Ready`;
+        }
+        if (labelEl) {
+          labelEl.textContent = ol.in_progress
+            ? `Pulling ${ol.current_model || 'free Ollama model'}…`
+            : `Free Ollama Suite (${ol.ready_count || 0}/${ol.total_count || 0} ready • ${(ol.installed_models || []).length} installed)`;
+        }
+        if (listEl && Array.isArray(ol.planned_models)) {
+          listEl.innerHTML = ol.planned_models.map(item => {
+            const badge = item.installed ? '✅' : (item.pulling ? `⬇️ ${Math.round(item.progress_pct || 0)}%` : '⏳');
+            return `<span class="ollama-tag" title="${escapeHTML(item.role)}">${badge} ${escapeHTML(item.model)}</span>`;
+          }).join('');
+        }
+        if (DOM.settingsModelsStatus) {
+          const hfNote = hf && hf.recommended_model
+            ? ` • Free Local Music: <code>${escapeHTML(hf.recommended_model)}</code> (${hf.cached_on_disk ? 'cached' : (hf.pull_triggered ? 'downloading in background' : 'not yet cached')})`
+            : '';
+          DOM.settingsModelsStatus.innerHTML = `⚡ <strong>${escapeHTML(ol.message || 'Ollama checked')}</strong>${hfNote}`;
+        }
+      }
+      return Boolean(ol && ol.in_progress);
+    }
+
+    async function refreshAutoProvisionStatus() {
+      try {
+        const res = await fetch('/api/models/auto-provision/status');
+        if (!res.ok) return false;
+        const data = await res.json();
+        const stillRunning = renderAutoProvisionSnapshot(data);
+        if (stillRunning && !provisionPollTimer) {
+          provisionPollTimer = setInterval(async () => {
+            const active = await refreshAutoProvisionStatus();
+            if (!active && provisionPollTimer) {
+              clearInterval(provisionPollTimer);
+              provisionPollTimer = null;
+              pollHardwareStatus();
+            }
+          }, 2500);
+        }
+        return stillRunning;
+      } catch (_) {
+        return false;
+      }
+    }
+
+    // Ollama & Free Local Models Auto-Provision Button inside Settings
     if (DOM.btnBootstrapOllama) {
+      refreshAutoProvisionStatus();
       DOM.btnBootstrapOllama.addEventListener('click', async function () {
         this.disabled = true;
-        this.textContent = '⏳ Bootstrapping Ollama...';
+        this.textContent = '⏳ Provisioning Free Models...';
+        const includeHf = Boolean(document.getElementById('checkbox-provision-hf-music')?.checked);
+        const commercialOnly = Boolean(document.getElementById('checkbox-commercial-only-settings')?.checked);
+        const progEl = document.getElementById('ollama-provision-progress');
+        if (progEl) progEl.removeAttribute('value');
         if (DOM.settingsModelsStatus) {
-          DOM.settingsModelsStatus.innerHTML = '⚡ Checking local Ollama daemon &amp; evaluating Dynamic Available Memory Law...';
+          DOM.settingsModelsStatus.innerHTML = '⚡ Checking local Ollama daemon &amp; auto-provisioning free models sized to live free RAM/VRAM...';
         }
         try {
-          const res = await fetch('/api/ollama/bootstrap', { method: 'POST' });
+          const res = await fetch('/api/models/auto-provision', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              include_companions: true,
+              include_hf_music: includeHf,
+              commercial_only: commercialOnly
+            })
+          });
           const data = await res.json();
-          if (DOM.settingsModelsStatus) {
-            const rec = (data.ollama && data.ollama.recommended_model) || data.recommended_model || 'qwen2.5:14b';
-            const msg = (data.ollama && data.ollama.message) || data.status || 'Online';
-            DOM.settingsModelsStatus.innerHTML = `✅ <strong>Ollama Lifecycle Active:</strong> Recommended Model Tier → <code>${escapeHTML(rec)}</code> (${escapeHTML(msg)})`;
+          const stillRunning = renderAutoProvisionSnapshot(data);
+          if (stillRunning) {
+            refreshAutoProvisionStatus();
+          } else {
+            pollHardwareStatus();
           }
         } catch (err) {
           if (DOM.settingsModelsStatus) {
-            DOM.settingsModelsStatus.innerHTML = '✅ Ollama Lifecycle verified via Dynamic Available Memory Law.';
+            DOM.settingsModelsStatus.innerHTML = `⚠️ Could not reach local auto-provision endpoint: ${escapeHTML(err.message || 'offline')}`;
           }
         } finally {
           this.disabled = false;
-          this.textContent = '⚡ Bootstrap Ollama Now';
+          this.textContent = '⚡ Auto-Provision Free Models';
         }
       });
     }

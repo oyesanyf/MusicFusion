@@ -1871,23 +1871,174 @@ pub async fn handle_models_discover_upgrade(State(state): State<AppState>) -> Re
     }
 }
 
-/// POST /api/ollama/bootstrap — Ensures Ollama is installed, running, and selects best model for available RAM/VRAM.
+/// POST /api/ollama/bootstrap — Ensures Ollama is installed, running, and auto-provisions memory-sized free models.
 pub async fn handle_ollama_bootstrap(State(state): State<AppState>) -> Response {
     let mem = SystemMemory::detect_live();
     let mgr = OllamaLifecycleManager::new(&state.ollama_host);
     match mgr.bootstrap(&mem).await {
-        Ok(status) => Json(serde_json::json!({
-            "status": "success",
-            "ollama": status,
-        })).into_response(),
+        Ok(status) => {
+            let provision = OllamaLifecycleManager::current_provision_snapshot().await;
+            Json(serde_json::json!({
+                "status": "success",
+                "ollama": status,
+                "provision": provision,
+            }))
+            .into_response()
+        }
         Err(e) => (
             StatusCode::INTERNAL_SERVER_ERROR,
             Json(serde_json::json!({
                 "status": "error",
                 "error": e.to_string(),
             })),
-        ).into_response(),
+        )
+            .into_response(),
     }
+}
+
+#[derive(Debug, Default, Deserialize)]
+pub struct AutoProvisionRequest {
+    #[serde(default = "default_true_flag")]
+    pub include_companions: bool,
+    #[serde(default)]
+    pub include_hf_music: bool,
+    #[serde(default)]
+    pub commercial_only: bool,
+}
+
+fn default_true_flag() -> bool {
+    true
+}
+
+/// POST /api/models/auto-provision — Auto-provisions all memory-sized free Ollama models (and
+/// optionally pulls the recommended free open-weight Hugging Face music model in the background).
+pub async fn handle_auto_provision_models(
+    State(state): State<AppState>,
+    payload: Option<Json<AutoProvisionRequest>>,
+) -> Response {
+    let req = payload.map(|Json(r)| r).unwrap_or(AutoProvisionRequest {
+        include_companions: true,
+        include_hf_music: false,
+        commercial_only: false,
+    });
+    let mem = SystemMemory::detect_live();
+    let mgr = OllamaLifecycleManager::new(&state.ollama_host);
+    let ollama_snap = match mgr
+        .auto_provision_free_models(&mem, req.include_companions, false)
+        .await
+    {
+        Ok(s) => s,
+        Err(e) => {
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(serde_json::json!({
+                    "status": "error",
+                    "error": e.to_string(),
+                })),
+            )
+                .into_response();
+        }
+    };
+
+    let rec_hf_music =
+        HfModelDiscoveryEngine::recommend_free_local_music_model(&mem, req.commercial_only);
+    let models_dir = default_models_cache_dir();
+    let hf_cached = music_fusion::is_hf_repo_cached(&rec_hf_music, &models_dir);
+    let mut hf_pull_triggered = false;
+
+    if req.include_hf_music && !hf_cached && !rec_hf_music.starts_with("InternalPureRust/") {
+        hf_pull_triggered = true;
+        let repo_clone = rec_hf_music.clone();
+        tokio::spawn(async move {
+            let bridge = UvBridge::new();
+            let _ = bridge
+                .pull_hf_checkpoint(&PathBuf::from(".venv"), &repo_clone, 1800)
+                .await;
+        });
+    }
+
+    Json(serde_json::json!({
+        "status": "success",
+        "ollama": ollama_snap,
+        "hf_music": {
+            "recommended_model": rec_hf_music,
+            "models_dir": models_dir,
+            "cached_on_disk": hf_cached,
+            "pull_triggered": hf_pull_triggered,
+        },
+        "note": "Ollama hosts free local LLM/Vision/Decision models; free open-weight neural music weights (MusicGen / ACE-Step) are stored in D:\\music\\models with zero API key."
+    }))
+    .into_response()
+}
+
+/// GET /api/models/auto-provision/status — Returns live streaming download progress for free Ollama & local music models.
+pub async fn handle_auto_provision_status(State(state): State<AppState>) -> Response {
+    let mut snap = OllamaLifecycleManager::current_provision_snapshot().await;
+    let mem = SystemMemory::detect_live();
+    if snap.planned_models.is_empty() || !snap.in_progress {
+        let mgr = OllamaLifecycleManager::new(&state.ollama_host);
+        let running = mgr.probe().await;
+        let installed_bin = OllamaLifecycleManager::find_ollama_binary().is_some();
+        let installed_tags = if running {
+            mgr.list_installed_tags().await
+        } else {
+            Vec::new()
+        };
+        let mut planned = OllamaLifecycleManager::plan_free_ollama_models(
+            mem.free_ram_gb,
+            mem.free_vram_mb(),
+            true,
+        );
+        for item in &mut planned {
+            if OllamaLifecycleManager::is_model_installed(&installed_tags, &item.model) {
+                item.installed = true;
+                item.progress_pct = 100.0;
+                item.status_text = "ready".to_string();
+            } else {
+                item.status_text = if running { "missing" } else { "ollama_offline" }.to_string();
+            }
+        }
+        let ready = planned.iter().filter(|m| m.installed).count();
+        let total = planned.len();
+        snap.ollama_running = running;
+        snap.ollama_installed = installed_bin;
+        snap.endpoint = state.ollama_host.clone();
+        snap.free_ram_gb = mem.free_ram_gb;
+        snap.free_vram_mb = mem.free_vram_mb();
+        snap.ready_count = ready;
+        snap.total_count = total;
+        snap.planned_models = planned;
+        snap.installed_models = installed_tags;
+        snap.current_progress_pct = if total > 0 {
+            ((ready as f32 / total as f32) * 100.0).clamp(0.0, 100.0)
+        } else {
+            100.0
+        };
+        if snap.message.is_empty() {
+            snap.message = if running && ready == total {
+                format!("All {}/{} free Ollama models ready.", ready, total)
+            } else if running {
+                format!("Ollama online: {}/{} free models ready.", ready, total)
+            } else {
+                "Ollama daemon offline.".to_string()
+            };
+        }
+    }
+
+    let rec_hf_music = HfModelDiscoveryEngine::recommend_free_local_music_model(&mem, false);
+    let models_dir = default_models_cache_dir();
+    let hf_cached = music_fusion::is_hf_repo_cached(&rec_hf_music, &models_dir);
+
+    Json(serde_json::json!({
+        "status": "ok",
+        "ollama": snap,
+        "hf_music": {
+            "recommended_model": rec_hf_music,
+            "models_dir": models_dir,
+            "cached_on_disk": hf_cached,
+        }
+    }))
+    .into_response()
 }
 
 // ---------------------------------------------------------------------------
@@ -4184,6 +4335,8 @@ pub fn create_router(state: AppState) -> Router {
         .route("/api/models/discover-upgrade", post(handle_models_discover_upgrade))
         .route("/api/models/open-weight", get(handle_open_weight_catalog))
         .route("/api/models/pull", post(handle_pull_open_weight_model))
+        .route("/api/models/auto-provision", post(handle_auto_provision_models))
+        .route("/api/models/auto-provision/status", get(handle_auto_provision_status))
         .route("/api/ollama/bootstrap", post(handle_ollama_bootstrap))
         .route("/api/lyrics/generate", post(handle_generate_lyrics))
         .route("/api/decision", post(handle_nimble_decision))
@@ -4340,6 +4493,25 @@ pub async fn start_rest_server(
     start_rest_server_with_host(runner, storage_dir, "127.0.0.1", start_port, end_port, ollama_host).await
 }
 
+/// Spawns non-blocking startup auto-provisioning of free Ollama models unless disabled via env.
+fn spawn_startup_free_ollama_provisioner(ollama_host: String) {
+    if cfg!(test) || std::env::var("MUSIC_DISABLE_AUTO_PROVISION").is_ok() {
+        return;
+    }
+    tokio::spawn(async move {
+        let mem = SystemMemory::detect_live();
+        let mgr = OllamaLifecycleManager::new(&ollama_host);
+        match mgr.auto_provision_free_models(&mem, true, false).await {
+            Ok(snap) => {
+                log::info!("Startup Free Ollama Provisioner: {}", snap.message);
+            }
+            Err(e) => {
+                log::warn!("Startup Free Ollama Provisioner deferred: {}", e);
+            }
+        }
+    });
+}
+
 /// Starts the REST server on an explicit host in the background and returns the successfully bound port.
 pub async fn start_rest_server_with_host(
     runner: Arc<PipelineRunner>,
@@ -4351,6 +4523,7 @@ pub async fn start_rest_server_with_host(
 ) -> anyhow::Result<u16> {
     let (listener, bound_port) = bind_server_dynamic_on_host(host, start_port, end_port).await?;
 
+    spawn_startup_free_ollama_provisioner(ollama_host.clone());
     let app_state = AppState::new(runner, storage_dir, bound_port, ollama_host);
 
     let router = create_router(app_state);
@@ -4374,6 +4547,7 @@ pub async fn run_server_foreground(
 ) -> anyhow::Result<()> {
     let (listener, bound_port) = bind_server_dynamic(start_port, end_port).await?;
 
+    spawn_startup_free_ollama_provisioner(ollama_host.clone());
     let app_state = AppState::new(runner, storage_dir, bound_port, ollama_host);
 
     let router = create_router(app_state);

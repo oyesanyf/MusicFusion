@@ -1665,6 +1665,8 @@ One love... One heart... Forever.</pre>
                 <option value="ASLP-lab/DiffRhythm2">DiffRhythm 2 (Apache 2.0 • Fast Diffusion)</option>
                 <option value="openmusic/Muse">Muse (MIT/Apache 2.0 • Open Lyrics Alignment &amp; LoRA)</option>
                 <option value="stabilityai/stable-audio-open-1.0">Stable Audio Open (CC / Community &lt;$1M • Instrumentals)</option>
+                <option value="facebook/musicgen-small">MusicGen Small 300M (Free Local • 1.5 GB VRAM / CPU Ready)</option>
+                <option value="facebook/musicgen-medium">MusicGen Medium 1.5B (Free Local • Studio Instrumentals)</option>
                 <option value="facebook/musicgen-large">MusicGen Large 3.3B (CC BY-NC 4.0 • Melody Conditioned)</option>
                 <option value="google/magenta-realtime-2">Google Magenta RealTime 2 (Apache 2.0 • Live Streaming)</option>
               </select>
@@ -1886,6 +1888,8 @@ One love... One heart... Forever.</pre>
                   <option value="ASLP-lab/DiffRhythm2">DiffRhythm 2 (Apache 2.0 • Fast Non-Autoregressive Diffusion)</option>
                   <option value="openmusic/Muse">Muse (MIT/Apache 2.0 • Open Lyrics Alignment &amp; LoRA Baseline)</option>
                   <option value="stabilityai/stable-audio-open-1.0">Stable Audio Open (CC / Community &lt;$1M • Clean Instrumental Beds &amp; Loops)</option>
+                  <option value="facebook/musicgen-small">MusicGen Small 300M (Free Local • 1.5 GB VRAM / CPU Ready)</option>
+                  <option value="facebook/musicgen-medium">MusicGen Medium 1.5B (Free Local • Studio Instrumentals)</option>
                   <option value="facebook/musicgen-large">MusicGen Large 3.3B (CC BY-NC 4.0 • Melody-Conditioned Instrumentals)</option>
                   <option value="google/magenta-realtime-2">Google Magenta RealTime 2 (Apache 2.0 / CC-BY • Live Instrumental Streaming)</option>
                 </select>
@@ -1903,15 +1907,27 @@ One love... One heart... Forever.</pre>
             <div class="settings-group-card">
               <div class="settings-row-top">
                 <div>
-                  <div class="settings-label">⚡ Ollama Automatic Installer &amp; Memory-Law Bootstrapper</div>
-                  <div class="settings-sublabel">Detects, installs, or starts the local Ollama daemon and pulls the optimal Qwen2.5 model tier based strictly on runtime free RAM/VRAM.</div>
+                  <div class="settings-label">⚡ Auto-Provision Free Ollama &amp; Local Models</div>
+                  <div class="settings-sublabel">Starts Ollama silently, evaluates runtime free RAM/VRAM (Dynamic Memory Law), and auto-pulls missing free Ollama models (Producer LLM, Fast Co-Pilot, Diverse Arranger, Vision Mood, Nimble Gate). Optionally also caches a free open-weight Hugging Face music model into D:\music\models.</div>
                 </div>
-                <button type="button" class="settings-action-btn primary" id="btn-bootstrap-ollama">⚡ Bootstrap Ollama Now</button>
+                <button type="button" class="settings-action-btn primary" id="btn-bootstrap-ollama">⚡ Auto-Provision Free Models</button>
+              </div>
+              <div style="margin-top:10px; display:flex; flex-direction:column; gap:8px;">
+                <label class="commercial-toggle-wrap" for="checkbox-provision-hf-music">
+                  <input type="checkbox" id="checkbox-provision-hf-music" name="provision_hf_music" checked>
+                  <span class="commercial-toggle-label">Also auto-cache free open-weight local music model (MusicGen / ACE-Step) in D:\music\models</span>
+                </label>
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                  <label for="ollama-provision-progress" id="ollama-provision-progress-label" style="font-size:12px; font-weight:600; color:var(--text-primary);">Free Ollama Provisioning Status</label>
+                  <span id="ollama-provision-pct" style="font-size:12px; font-family:var(--mono-font); color:var(--text-muted);">Ready</span>
+                </div>
+                <progress id="ollama-provision-progress" max="100" value="0" style="inline-size:100%; accent-color:#10a37f;"></progress>
+                <div id="ollama-provision-models-list" class="hw-ollama-tags"></div>
               </div>
             </div>
 
-            <div id="settings-models-status" class="mic-live-transcript" style="margin-top:8px;">
-              ✅ Model Registry Ready — Click either button above to run live Hugging Face model discovery or Ollama lifecycle verification.
+            <div id="settings-models-status" class="mic-live-transcript" role="status" aria-live="polite" style="margin-top:8px;">
+              ✅ Model Registry Ready — Free Ollama models auto-provision automatically on startup and can be refreshed anytime above.
             </div>
           </div>
 

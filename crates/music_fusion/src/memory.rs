@@ -279,9 +279,15 @@ impl SystemMemory {
         self.should_use_dsp(stage, "auto")
     }
 
-    /// Selects the optimal Hugging Face neural model or pure-Rust fallback based on live GPU VRAM.
+    /// Selects the optimal Hugging Face neural model or pure-Rust fallback based on live GPU VRAM / RAM.
     pub fn select_neural_model(&self, engine_mode: &str) -> NeuralModelChoice {
-        if engine_mode == "pure_rust" || self.force_dsp || !self.has_usable_gpu() {
+        if engine_mode == "pure_rust" || self.force_dsp {
+            return NeuralModelChoice::PureRustFallback;
+        }
+        if !self.has_usable_gpu() {
+            if (engine_mode == "hf_hybrid" || self.force_hf) && self.free_ram_gb >= 8.0 {
+                return NeuralModelChoice::MusicGenSmall;
+            }
             return NeuralModelChoice::PureRustFallback;
         }
 
@@ -293,6 +299,9 @@ impl SystemMemory {
             NeuralModelChoice::AceStepV1_5
         } else if budget_vram >= 2.5 || self.gpu_vram_free_gb >= 2.8 {
             NeuralModelChoice::MusicGenMedium
+        } else if self.gpu_vram_free_gb >= 1.35 || self.free_ram_gb >= 12.0 {
+            // Free 300M MusicGen-Small runs cleanly in ~1.2 GB VRAM or offloaded to free RAM
+            NeuralModelChoice::MusicGenSmall
         } else {
             NeuralModelChoice::PureRustFallback
         }
@@ -328,6 +337,8 @@ pub enum NeuralModelChoice {
     AceStepV1_5,
     /// Conditional multi-instrument music generator (~3.5-6 GB VRAM)
     MusicGenMedium,
+    /// Fast free 300M stereo neural music generator (~1.3 GB VRAM or CPU RAM)
+    MusicGenSmall,
     /// Standalone pure-Rust 48 kHz physical modeling synthesizer (0 GB VRAM)
     PureRustFallback,
 }
@@ -337,7 +348,8 @@ impl NeuralModelChoice {
         match self {
             Self::YueS1_7B => "m-a-p/YuE2-3B",
             Self::AceStepV1_5 => "ACE-Step/acestep-v15-turbo",
-            Self::MusicGenMedium => "facebook/musicgen-large",
+            Self::MusicGenMedium => "facebook/musicgen-medium",
+            Self::MusicGenSmall => "facebook/musicgen-small",
             Self::PureRustFallback => "InternalPureRust/PhysicalModeler",
         }
     }
@@ -346,7 +358,8 @@ impl NeuralModelChoice {
         match self {
             Self::YueS1_7B => "YuE2-3B",
             Self::AceStepV1_5 => "ACE-Step 1.5 Turbo 2B",
-            Self::MusicGenMedium => "MusicGen Large 3.3B",
+            Self::MusicGenMedium => "MusicGen Medium 1.5B",
+            Self::MusicGenSmall => "MusicGen Small 300M (Free Local)",
             Self::PureRustFallback => "Pure-Rust Physical Modeler",
         }
     }

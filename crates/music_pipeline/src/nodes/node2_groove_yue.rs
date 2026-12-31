@@ -135,10 +135,7 @@ impl GrooveAndYueSynthesisNode {
 
         if allow_neural {
             let uv_bridge = crate::python_bridge::UvBridge::new();
-            let maybe_python = uv_bridge
-                .bootstrap_environment(&PathBuf::from(".venv"))
-                .ok()
-                .or_else(crate::python_bridge::UvBridge::detect_host_python);
+            let maybe_python = uv_bridge.resolve_ml_python(&PathBuf::from(".venv"), "torch");
 
             if let Some(python_bin) = maybe_python {
                 let version_dir = stems_dir.parent().unwrap_or(&stems_dir);
@@ -168,13 +165,45 @@ impl GrooveAndYueSynthesisNode {
                     key_signature: state.key_signature.clone(),
                     lora_adapter_path: state.lora_adapter_path.clone(),
                     commercial_only: state.commercial_only,
-                    device: if memory.has_usable_gpu() { "cuda".to_string() } else { "cpu".to_string() },
+                    auto_download: true,
+                    device: if memory.has_usable_gpu() && memory.gpu_vram_free_gb >= 1.5 {
+                        "cuda".to_string()
+                    } else {
+                        "cpu".to_string()
+                    },
                 };
                 match uv_bridge
                     .run_generate_song(&python_bin, &script_path, &args, self.subprocess_timeout_secs)
                     .await
                 {
                     Ok(output) => {
+                        // If neural engine is instrumental-only (e.g. MusicGen / Stable Audio) and lyrics exist,
+                        // overlay key-calibrated neural AvaNeural/AndrewNeural singing onto yue_vocals.wav!
+                        let is_instrumental = state.lyrics.to_ascii_lowercase().contains("pure instrumental")
+                            || state
+                                .blueprint
+                                .as_ref()
+                                .is_some_and(|bp| bp.stem_mix.resolve_channel("vocals").mute);
+                        let vocals_need_overlay = !is_instrumental
+                            && !state.lyrics.trim().is_empty()
+                            && AudioBuffer::from_wav_file(&output.vocals_path)
+                                .map(|b| b.peak_level() < 0.005)
+                                .unwrap_or(false);
+                        if vocals_need_overlay {
+                            let inst_dur = AudioBuffer::from_wav_file(&output.instrumentals_path)
+                                .map(|b| b.duration_secs())
+                                .unwrap_or(duration_secs);
+                            let key_root_hz = Self::parse_key_signature_root_hz(&state.key_signature);
+                            let v_buf = Self::synthesize_melodic_singing_vocal_stem(
+                                state,
+                                &stems_dir,
+                                inst_dur,
+                                48_000,
+                                state.bpm.clamp(40, 220) as f32,
+                                key_root_hz,
+                            );
+                            let _ = v_buf.to_wav_file_with_format(&output.vocals_path, WavBitDepth::Pcm16);
+                        }
                         state.set_stem(STEM_YUE_VOCALS, output.vocals_path);
                         state.set_stem(STEM_YUE_INSTRUMENTALS, output.instrumentals_path);
                         for (stem_key, stem_path) in output.extra_stems {
